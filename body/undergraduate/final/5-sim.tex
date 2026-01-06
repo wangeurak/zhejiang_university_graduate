@@ -1,0 +1,213 @@
+\newpage
+
+\section{仿真验证与性能分析}
+\label{finalSimulation}
+
+本设计使用OPNET网络仿真软件对\autoref{finalDirnet}和\autoref{finalRoute}中所提出的方案进行验证分析，相关仿真参数设置如\autoref{SimParamSet}所示。
+\begin{table}[!htbp]
+    \centering
+    \caption{OPNET网络仿真参数设置}
+    \label{SimParamSet}
+    \begin{tabular}{|>{\songti \zihao{5}}c|>{\songti \zihao{5}}c|}
+        \hline
+        \textbf{参数}  &  \textbf{值}  \\
+        \hline
+        仿真时间  &  $600 \ {\rm s}$（$10 \ {\rm min}$）  \\
+        \hline
+        节点个数$N_0$  &  $\leq 32$  \\
+        \hline
+        % 业务开始产生时间  &  $30 \ {\rm \mu s}$  \\
+        % \hline
+        全向传输速率  &  $2 \ {\rm Mbps}$  \\
+        \hline
+        定向传输速率  &  $5 \ {\rm Mbps}$  \\
+        \hline
+        全向天线传输距离  &  $100 \ {\rm km}$（保证全向为1跳全通网）  \\
+        \hline
+        定向天线传输距离  &  $10 \ {\rm km}$  \\
+        \hline
+        定向天线增益$G_{\rm main}$  &  $30 \ {\rm dB}$  \\
+        \hline
+        定向天线$3 \ {\rm dB}$波束宽度$\theta_{\rm main}$  &  $13^{\circ}$  \\
+        \hline
+        波束对准步进宽度$\theta_{\rm step}$  &  $6^{\circ}$  \\
+        \hline
+        波束切换时延$\tau_{\rm sw}$  &  $200 \ {\rm \mu s}$  \\
+        \hline
+    \end{tabular}
+\end{table}
+
+在当前仿真条件下，实验室相关研究项目所给出的参考指标如\autoref{SimTarget}所示。
+\begin{table}[!htbp]
+    \centering
+    \caption{项目指标参考值}
+    \label{SimTarget}
+    \begin{tabular}{|>{\songti \zihao{5}}c|>{\songti \zihao{5}}c|}
+        \hline
+        \textbf{指标}  &  \textbf{参考值}  \\
+        \hline
+        % 全向路由跳数  &  $1$（设计保证）  \\
+        % \hline
+        % 定向路由跳数  &  $\leq 5$  \\
+        % \hline
+        定向组网时间（有GNSS）  &  $\leq 10 \ {\rm s}$  \\
+        \hline
+        定向组网时间（无GNSS）  &  $\leq 20 \ {\rm s}$  \\
+        \hline
+    \end{tabular}
+\end{table}
+
+
+\subsection{定向组网仿真}
+
+\subsubsection{不同场景下的组网过程}
+
+对于一般情况下的节点分布场景（平均每$10 \ {\rm km} \times 10 \ {\rm km}$的区域中分布有$1 \sim 2$个节点），组网过程中的拓扑连通情况如\autoref{SimDirnetScene1}所示。
+在本例中，节点数量$N_0=32$，节点分布密度约为$1.5/100 \ {\rm km}^2$，节点邻居数量为$1 \sim 5$，是保证全向1跳全通网和定向稀疏连通的典型场景，本节后续的大多数拓扑分析都将基于此例。
+从图中可见，对于通常分布密度的网络，定向组网从最初定向拓扑未连通（图中灰色虚线）到最终顺利完成波束对准（图中蓝色实线）一般仅需前5轮常规对准，无需后5轮以及补齐轮次。
+\begin{figure}[!htbp]
+    \centering
+    \subfigure{
+        \includegraphics[width=0.35\paperwidth]{sim/dirnet/dirnet_scene_den1_state0.pdf}
+    }
+    \subfigure{
+        \includegraphics[width=0.35\paperwidth]{sim/dirnet/dirnet_scene_den1_state1.pdf}
+    }
+    \\
+    \subfigure{
+        \includegraphics[width=0.35\paperwidth]{sim/dirnet/dirnet_scene_den1_state2.pdf}
+    }
+    \subfigure{
+        \includegraphics[width=0.35\paperwidth]{sim/dirnet/dirnet_scene_den1_state3.pdf}
+    }
+    \\
+    \subfigure{
+        \includegraphics[width=0.35\paperwidth]{sim/dirnet/dirnet_scene_den1_state4.pdf}
+    }
+    \subfigure{
+        \includegraphics[width=0.35\paperwidth]{sim/dirnet/dirnet_scene_den1_state5.pdf}
+    }
+    \caption{节点通常分布密度（\boldmath$1.5/100 \ {\rm km}^2$）场景下的组网过程}
+    \label{SimDirnetScene1}
+\end{figure}
+
+对于节点分布非常密集的场景（平均每$10 \ {\rm km} \times 10 \ {\rm km}$的区域中分布十几甚至数十个节点），组网过程如\autoref{SimDirnetScene31}所示。
+在本例中，节点分布密度超过为$31/100 \ {\rm km}^2$，所有节点都分布在定向天线的一跳传输范围内，互为邻居。
+从图中可见，节点两两之间都存在通信链路，拓扑图中边的数量高达${32 \choose 2} = 496$，因此在波束对准的过程中会发生大量的碰撞，需要到常规10轮对准的第9轮才能结束定向组网，但仍然不需要轮次补齐。
+\begin{figure}[!htbp]
+    \centering
+    \subfigure{
+        \includegraphics[width=0.35\paperwidth]{sim/dirnet/dirnet_scene_den31_state0.pdf}
+    }
+    \subfigure{
+        \includegraphics[width=0.35\paperwidth]{sim/dirnet/dirnet_scene_den31_state1.pdf}
+    }
+    \\
+    \subfigure{
+        \includegraphics[width=0.35\paperwidth]{sim/dirnet/dirnet_scene_den31_state3.pdf}
+    }
+    \subfigure{
+        \includegraphics[width=0.35\paperwidth]{sim/dirnet/dirnet_scene_den31_state6.pdf}
+    }
+    \caption{节点高分布密度（\boldmath$31/100 \ {\rm km}^2$）场景下的（部分）组网过程}
+    \label{SimDirnetScene31}
+\end{figure}
+
+此外，本设计对一些特殊场景（例如存在节点丢失或者未开机）也进行了仿真，
+\begin{figure}[!htbp]
+    \centering
+    \subfigure{
+        \includegraphics[width=0.35\paperwidth]{sim/dirnet/dirnet_scene_loss_state0.pdf}
+    }
+    \subfigure{
+        \includegraphics[width=0.35\paperwidth]{sim/dirnet/dirnet_scene_loss_state7.pdf}
+    }
+    \caption{有节点（3号）丢失场景下的（部分）组网过程}
+    \label{SimDirnetSceneLoss}
+\end{figure}
+以测试算法的鲁棒性。
+如\autoref{SimDirnetSceneLoss}所示，通过设置3号节点在定向组网阶段不进行数据包收发来模拟节点丢失或损坏的情况，其余条件均与\autoref{SimDirnetScene1}仿真场景相同。
+其中前4轮的网络拓扑与\autoref{SimDirnetScene1}结果相同，但由于节点3丢失导致$(3,23)$始终无法构建拓扑，因此前5轮甚至常规前10轮对准都无法完成定向组网。
+而后为未完成波束对准节点3和23各安排1轮补齐轮次，最终网络在12轮对准后以不完全的拓扑结束组网阶段。
+可见即使在特殊情况下，节点仍然可以在有限时间内终止，而非陷入死循环无法结束。
+
+
+\subsubsection{组网算法性能分析}
+
+在维持节点数量为32不变的情况下，使节点的分布密度在$0 \sim 22 /100 \ {\rm km}^2$之间变化，得到定向组网时间与节点分布密度的关系如\autoref{SimDirnetDesity}所示。
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.7\paperwidth]{sim/dirnet/dirnet_den.pdf}
+    \caption{组网耗时随节点分布密度的变化（节点数量32）}
+    \label{SimDirnetDesity}
+\end{figure}
+
+其中时隙HDND算法由于未进行任何优化，因此不论节点分布再稀疏都需要经历完整的10轮常规对准，其耗时最大且不随节点分布密度而变化，而两种优化算法的组网时间都随节点分布密度增大和增加。
+对于引入轮次结束机制但无GNSS辅助的优化算法，当所有节点对准后可提前结束轮次，因此其组网耗时相较于时隙HDND减少明显，且低于\autoref{SimTarget}中给出的指标$20 \ {\rm s}$。
+对于有GNSS辅助的优化算法，节点可以通过相对位置信息计算出邻居节点的方向，而不需要进行所有波束方向的盲扫描，因此性能比无GNSS的优化又有显著提升，组网时间也低于指标$10 \ {\rm s}$。
+
+在保持节点分布密度为$1.5/100 \ {\rm km}^2$左右的情况下，使节点数量在$1 \sim 32$之间变化，得到定向组网时间与节点数量的关系如\autoref{SimDirnetNum}所示。
+从图中可见，同样由于时隙HDND算法需要经历完整的所有常规轮次，因此其仿真曲线呈现出明显的对数特征（$t \propto 2\lceil \log_{2}{N_0} \rceil$），而两种优化算法的时间则明显低于无优化的HDND算法。
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.7\paperwidth]{sim/dirnet/dirnet_num.pdf}
+    \caption{组网耗时随节点数量的变化（节点分布密度 \boldmath$1.5/100 \ {\rm km}^2$）}
+    \label{SimDirnetNum}
+\end{figure}
+
+
+\subsection{定向路由拓扑仿真}
+
+对\autoref{SimDirnetScene1}场景中的网络进行定向组网、环定向路由以及边着色，分别得到的拓扑结果以及网络初始拓扑如\autoref{SimRouteGCPTopo}所示。
+对比定向路由拓扑控制的结果和定向组网结果可见，路由算法仅使用部分链路构成环，将其余边（灰色虚线边）进行拓扑控制剪枝。
+其中构成环的边集为$\left\{ (1,9), (9,2), (2,6), (6,5), \cdots, (12,28), (28,1) \right\}$（橙色实线边，环长度为25），其余环外节点挂在环上（蓝色实线边），直接连接节点包括节点13、18和29，间接连接节点包括0、3、23和24。
+拓扑控制前后，网络中的链路数量从45减少为32，节点最大度$\Delta(G)$从5减少为3，节点密度$D_{\rm mean}$从2.75减少为2.06，剪枝效果明显。
+
+边着色在环定向路由拓扑的基础上，对节点链路进行着色，并分配定向天线进行数据通信和波束跟踪（绿色实线为天线1，紫色实线为天线2），其中黑色虚线表示链路的颜色序号大于2，需要节点周期性切换波束进行时分连通。
+\newpage
+\begin{figure}[htbp]
+    \centering
+    \subfigure{
+        \includegraphics[width=0.35\paperwidth]{sim/route_gcp_topo/original_topo.pdf}
+    }
+    \subfigure{
+        \includegraphics[width=0.35\paperwidth]{sim/route_gcp_topo/dirnet_topo.pdf}
+    }
+    \\
+    \subfigure{
+        \includegraphics[width=0.35\paperwidth]{sim/route_gcp_topo/route_topo.pdf}
+    }
+    \subfigure{
+        \includegraphics[width=0.35\paperwidth]{sim/route_gcp_topo/gcp_topo.pdf}
+    }
+    \caption{网络拓扑计算结果（节点分布密度 \boldmath$1.5/100 \ {\rm km}^2$，节点数量32）}
+    \label{SimRouteGCPTopo}
+\end{figure}
+
+
+\subsection{网络性能分析}
+
+同样选择在\autoref{SimDirnetScene1}网络场景下对网络进行性能验证，分别在基础定向路由和环定向路由下进行定向数据传输仿真。
+网络运行总时长为10分钟，从第30秒开始随机产生上层业务，得到网络时延和吞吐量分别如\autoref{SimPerfmcDelay}和\autoref{SimPerfmcThroughput}所示。
+从图中可见，基础定向路由（绿色短划线）的时延和吞吐量分别约为$0.5 \ {\rm s}$和$4.1 \ {\rm Mbps}$，而环定向路由（蓝色实线）的时延和吞吐量约为$0.37 \ {\rm s}$和$5 \ {\rm Mbps}$，环定向路由的性能略优于基础定向路由。
+这说明在本设计所针对的场景中，通过增加路由转发跳数，来降低预约重传和波束对准的次数，在整体性能上可以产生正向收益。
+而在某些节点使用固定天线阵列的场景中，由于其波束方向切换依赖转盘机械转动，波束再对准和数据重传的耗时更长，环定向路由的性能提升将更明显。
+
+此外，在相同场景下，调整全向天线的传输范围使得全向信道也构成多跳网路，并保持业务生成模式不变，仿真比较全向自组网和定向自组网的性能差异。
+结果同样可见于\autoref{SimPerfmcDelay}和\autoref{SimPerfmcThroughput}（红色点线），其中全向自组网的时延和吞吐量分别约为$0.45 \ {\rm s}$和$2.8 \ {\rm Mbps}$，相较于定向路由$0.37 \ {\rm s}$和$4.9 \ {\rm Mbps}$存在明显差距。
+这说明毫米波自组网可以通过定向天线空间复用的优势，规避数据传输时节点间的碰撞，进而降低数据的传输时延、提高网络的吞吐量。
+同时，由于毫米波频段的大带宽储备，理论上可以达到Gbps的传输速率（仿真仅使用$5 \ {\rm Mbps}$作为测试），因此毫米波自组网的吞吐量仍存在极大提升空间，对传统全向网络的优势显著。
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.55\paperwidth]{sim/performance/route_delay.pdf}
+    \caption{时延（节点分布密度 \boldmath$1.5/100 \ {\rm km}^2$，节点数量32）}
+    \label{SimPerfmcDelay}
+\end{figure}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.55\paperwidth]{sim/performance/route_throughput.pdf}
+    \caption{吞吐量（节点分布密度 \boldmath$1.5/100 \ {\rm km}^2$，节点数量32）}
+    \label{SimPerfmcThroughput}
+\end{figure}

@@ -1,0 +1,90 @@
+正如上一节中提到的，传统路由策略往往仅着眼于优化转发跳数而忽视了其他影响端到端延迟的因素。
+为此，一些研究者开始引入智能化方法，通过强化学习算法使节点能通过非完全路由信息进行路由决策，避免定向广播泛洪，降低路由计算开销来优化\autoref{ch4Route_eq_delay4}中的第4项时延组成。
+本节将梳理本文主要调研和参考的定向自组网智能化路由方案原理，并简要分析其不足之处和本研究提出的改进方向。
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{在线训练的路由策略}
+\end{itemize}
+
+QGrid结合了Q学习算法与网格化路由协议，将网络划分为若干个地理区域网格，节点通过Q学习先决策下一跳网格，再从所选择的网格中决策下一跳转发节点\cite{liQGridQlearningBased2014}。
+其缺点在于奖励值设计过于简单，其对于选择最优网格的动作反馈最大奖励值1，对于其他动作反馈最低奖励值0。
+QGeo协议则在QGrid的基础上使用节点位置信息来改进路由决策，若动作选择的下一跳节点$nxt$为目的节点$dst$则反馈最大奖励值，为错误节点（如不连通、不存在）则反馈最小奖励值，其余一般情况则通过下式计算\cite{jungQGeoQLearningBasedGeographic2017}：
+\begin{equation}
+    \label{ch4Route_eq_QGeo1}
+    r = 
+    \left\{
+    \begin{aligned}
+        & R_{\max} & nxt = dst \\
+        & -R_{\max} & nxt \ {\rm is \ error} \\
+        & \frac{diff_{i,nxt}}{T_{i,nxt}} & {\rm otherwise} \\
+    \end{aligned}
+    \right.
+    ,
+\end{equation}
+其中，$diff_{i,nxt}$表示当前节点$i$与下一跳节点$nxt$到目的节点$dst$的距离之差，值越大表示所选择的$nxt$离目的节点越近，
+而$T_{i,nxt}$则是链路$(i,nxt)$上的数据传输延迟：
+\begin{equation}
+    \label{ch4Route_eq_QGeo2}
+    T_{i,nxt} = \left( O + \frac{P}{B}\right)\cdot\frac{1}{1-E_{\rm link}}\cdot\frac{1}{1-E_{\rm geo}}
+    ,
+\end{equation}
+其中$O$为传输控制开销，$P$和$B$为数据大小和传输带宽，从而节点将趋于选择距离目的节点更近、链路延迟更小的下一跳节点。
+此外，QGeo的奖励值还考虑了链路传输和位置信息的出错概率$E_{\rm link}$和$E_{\rm geo}$，以适应自组网的非稳定信道和不完全信息感知。
+
+QTAR协议进一步通过节点的运动和能量状态来优化路径规划，并使用两跳邻居信息进行动作决策，扩展了节点的信息完全性和决策合理性\cite{arafatQLearningBasedTopologyAwareRouting2022}。
+其奖励值设计与QGeo类似，同样在下一跳节点选择目的节点时反馈$R_{\max}$，选择错误时反馈$-R_{\max}$，一般情况则在\autoref{ch4Route_eq_QGeo1}的基础上额外增加两项速度和能量约束。
+从而在考虑节点运动速度导致位置变化的情况下，确保下一跳节点的选择不会超出当前节点剩余能量允许的通信范围，降低分布式节点的功耗。
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{离线训练的路由策略}
+\end{itemize}
+
+以上基于Q学习的智能化路由协议都要求节点进行在线决策训练，这本质上是用算法训练的开销来代替传统路由协议中的广播泛洪开销。
+但是在移动自组网中，强化学习重新收敛的时间有时难以接受，甚至可能由于网络形态变化过快使得算法难以收敛，导致无法实时计算路由。
+为此，ARdeep协议选择通过DQN算法进行离线学习，节点则使用预训练的DQN模型直接进行路由决策，从而避免频繁的在线训练\cite{liuARdeepAdaptiveReliable2020}。
+其奖励函数设计同样与QGeo类似，仅对\autoref{ch4Route_eq_QGeo1}中动作选择为一般情况稍有修改：
+\begin{equation}
+    \label{ch4Route_eq_ARdeep}
+    \begin{aligned}
+    & r = \omega \cdot D_{i,nxt} + (1-\omega)\cdot\frac{e_{nxt}}{E_{nxt}} , \\
+    & D_{i,nxt} = diff_{i,nxt} \cdot \frac{T_{\max}}{T_{i,nxt}} \cdot \left( 1 - E_{\rm link} \right) . \\
+    \end{aligned}
+\end{equation}
+其中，奖励值$r$由两项分别按系数$\omega$和$(1-\omega)$加权求和得到；
+前者$D_{i,nxt}$为链路约束，包括三项乘积，第一项$diff_{i,nxt}$为节点$i$与$nxt$到节点$dst$的距离之比，第二项为链路$(i,nxt)$上归一化延迟的倒数，第三项为链路传输成功概率；
+后者则为能量约束，表示节点$nxt$当前剩余能量$e_{nxt}$与初始最大能量$E_{nxt}$之比。
+
+从上述协议不难发现，奖励值函数的设计往往十分复杂，且难以保证其真实反映了优化目标。
+因此AR-GAIL协议尝试在ARdeep的基础上引入GAIL算法训练DQN模型，智能体借助生成器与专家策略对抗学习，并由判别器输出奖励值，代替显式的奖励函数设计\cite{liuARGAILAdaptiveRouting2022}。
+AR-GAIL还考虑到节点移动可能导致的邻居变化，邻居间周期性交互位置和速度信息，根据当前状态$\left\{ x_k(t),y_k(t),z_k(t),v_k^x(t),v_k^y(t),v_k^z(t) \right\}$由\autoref{ch4Route_eq_ARGAIL}估算下一时刻的位置$\left\{ x_k(t+1),y_k(t+1),z_k(t+1) \right\}$，进而预估后续邻居节点的距离和方向。
+\begin{equation}
+    \label{ch4Route_eq_ARGAIL}
+    \left\{
+    \begin{aligned}
+        x_k(t+1) & = x_k(t) + v_k^x(t)\cdot\Delta t , \\
+        y_k(t+1) & = y_k(t) + v_k^y(t)\cdot\Delta t , \\
+        z_k(t+1) & = z_k(t) + v_k^z(t)\cdot\Delta t . \\
+    \end{aligned}
+    \right.
+\end{equation}
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{现有策略的可改进之处}
+\end{itemize}
+
+尽管QGeo、QTAR等方案开始在奖励值中引入多维链路信息，但在线训练会导致过大的路由计算开销，并且奖励值的合理性难以保证。
+而AR-GAIL虽然通过GAIL离线训练模型，避免了在线学习和奖励函数设计，但其只将流量信息用作不完全路由信息的补全，专家策略使用DAODV算法直接得到，优化目标仍未考虑流量和拥塞控制。
+为此，本文基于AR-GAIL方案，将流量等多维链路度量作为优化目标，使用扩展Dijkstra算法计算全局专家策略，从而实现流量驱动的智能化路由决策。
+此外，对于移动速度较快或者运动轨迹复杂的网络，AR-GAIL中的位置估算方法未必可靠，因此本设计使用波束跟踪和周期性邻居发现来实现邻居节点列表和天线方向的更新。

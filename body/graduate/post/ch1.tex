@@ -1,0 +1,222 @@
+\chapter{绪论}
+\label{ch1}
+
+\section{研究背景及意义}
+\label{ch1_sec1}
+
+\subsection{定向自组织网络研究背景}
+\label{ch1_sec1_subsec1}
+
+随着信息化的进程和通信技术的发展，无线网络协议和标准也不断迭代更新，目前在世界范围内的各个主要地区都已经基本实现了广泛的网络互联。
+其中第五代移动通信技术和无线局域网通信标准Wi-Fi的演进，更是为全球用户提供了便捷、可靠、低成本的网络和通讯服务。
+但是商用无线网络大都属于集中式网络，依赖运营商基站等固定网络设施，无法满足拓扑动态化、部署灵活化、任务定制化、资源分配自适应化等更进一步的新兴市场需求。
+而分布式网络，尤其是无线自组织网络因其去中心化的网络架构，能够适应更加灵活、客制化的任务场景而进入研究者的视野。
+自1972年分组无线电网络研究提出自组网这一概念以来，其已逐步发展为现代移动通信的重要组成部分\cite{freebersyserDoDPerspectiveMobile2001}。
+
+传统的集中式无线网络例如蜂窝网络，需要设立一个中心控制节点（如基站）与其他所有用户节点进行交互，用户之间不存在通信链路，节点与目标间的通信必须经由基站。
+当中心节点故障时，整个网络都将无法运作，这也是集中式网络的最大劣势之一，由此催生了对分布式网络的相关研究。
+\autoref{ch1Intro_fig_net}中的(a)和(b)两个场景分别展示了集中式网络和分布式自组网在网络形态上的差异，对比二者，可见无线自组网具有以下特点\cite{hoebekeOverviewMobileAd2004,sharmaVehicularAdHocNetwork2019,zhengAdHocWangLuoJiShu2005}：
+（1）网络自组：自组网不依赖于任何基础设施，由节点自发完成邻居发现、链路建立、路由规划以构建网络；
+（2）动态拓扑：自组网尤其是移动自组网（Mobile Ad Hoc Network，MANET）通常具备一定的运动性，节点的相对分布随时间变化，网络拓扑也随之呈现动态性；
+（3）分布式：自组网内不存在中心节点，所有节点功能独立且地位平等，节点之间共享无线信道以进行数据接入，因此单一节点的损坏不会导致整个网络瘫痪；
+（4）多跳传输：节点与传输范围的节点直接进行数据交互，与传输范围外的目标通信则由邻居节点中继转发，因此自组网通常是多跳转发网络。
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.55\paperwidth]{./ch1_intro/img_net.pdf}
+    \caption{集中式蜂窝网络与分布式自组网对比}
+    \label{ch1Intro_fig_net}
+\end{figure}
+
+得益于上述易部署、分布式、动态可重构等优势，自组网在军事通信、应急救灾、智慧家居等领域具有巨大的市场潜力\cite{zhengAdHocWangLuoJiShu2005,al-omariOverviewMobileAd2010,goyalMANETVulnerabilitiesChallenges2011}。
+例如在军事领域，战场中的恶劣环境要求网络能够快速建立连接，且具备容毁重构的能力，自组网可用于维护军事人员、车辆和总部之间，以及无人机、导弹蜂群间的可靠信息交互。
+而在洪水、地震等灾害发生后，受灾区域的基础通信设施往往已经损毁，自组网可以不依赖原有设施迅速构建临时网络，以支持灾后信息传递和救援工作的展开。
+此外，短距自组网可以简化笔记本电脑、智能手机等个人移动终端之间的互通，以构建不依赖于公共网络的私有局域网，提供更加安全且不受干扰的居家物联网服务。
+
+另一方面，这些特殊的任务场景也对无线自组网在通信效率和可靠性等方面提出了更高的要求。
+同时，随着集成电路技术和计算机科学的迅速发展，人工智能、超高清流媒体、大模型数据分析等带宽密集型应用逐渐进入移动用户市场。
+上述特殊任务和新兴应用在造成无线网络数据流量爆炸式增长的同时，也导致无线频谱资源短缺的问题日益突出\cite{xiaoMillimeterWaveCommunications2017}。
+而在毫米波频段中存在丰富的待开发连续带宽资源，可以支持大流量、高可靠、低时延的无线网络业务需求\cite{rappaportMillimeterWaveMobile2013,wangMillimeterWaveCommunication2018}。
+但过高的频率使得毫米波通信的信号衰减极大，其路径损耗远大于传统微波通信，从而影响通信覆盖范围。
+因此，在无线自组网中引入定向天线构建定向自组网，通过约束天线的波束宽度来提高毫米波信号的传输距离，是非常具有现实意义和研究价值的需求。
+
+
+\subsection{定向天线及其给自组网带来的影响}
+\label{ch1_sec1_subsec2}
+
+定向天线通常通过天线阵列实现窄波束，根据结构和功能的不同，主要可分为固定波束天线、相控阵、数字阵列等。
+其中固定波束天线阵只能产生固定方向的波束，成本较低但波束转动依赖电控转盘，方向切换速度很慢；
+相控阵则为每个天线元配备了移相器和衰减器，通过调整阵元的增益和相位进行波束成型，以实现波束指向的快速切换；
+数字阵在相控阵的基础上引入了数模转换模块，信号在基带完成波束赋形后再进入射频链路，相较于相控阵具有更好的动态范围，但成本也更高\cite{xiaoAntennaArrayEnabled2022a}。
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.25\paperwidth]{./ch1_intro/img_ant.pdf}
+    \caption{定向天线方向图示例}
+    \label{ch1Intro_fig_ant}
+\end{figure}
+
+通过天线阵列波束赋形可以产生符合设计需求的定向天线，其方向图一般包括一个功率集中的主瓣和若干增益较低的旁瓣。
+一般认为，定向天线的方向图关于垂直于面阵的轴线360度对称，也即增益和在阵面上投影的角度$\varphi$无关，仅与轴线夹角$\theta$有关，\autoref{ch1Intro_fig_ant}展示了一个定向天线方向图的过轴线切面示例。
+定向天线的最大增益与全向天线增益之比为天线增益$G_{\rm main}$，该方向为主瓣方向，最大增益衰减3 dB的角度范围称为天线的主瓣波束宽度$\theta_{\rm main}$，主瓣增益与旁瓣最高增益$G_{\rm side}$的比值称为旁瓣抑制比。
+更简化的模型则视定向天线在主瓣宽度内具有一致的主瓣增益，在其他方向则具有一致的旁瓣增益，如式\ref{ch1Intro_eq_antGain}所示。
+\begin{equation}
+    \label{ch1Intro_eq_antGain}
+    g(\varphi,\theta) = g(\theta) = 
+    \left\{
+    \begin{aligned}
+        & G_{\rm main} & 0 \leq |\theta| \leq \theta_{\rm main}/2 \\
+        & G_{\rm side} & \theta_{\rm main}/2 < |\theta| \leq \pi \\
+    \end{aligned}
+    \right.
+    .
+\end{equation}
+
+使用定向天线进行数据传输，一方面可以将主要能量约束主瓣波束宽度内，通过集中信号功率来提高毫米波高频通信的覆盖范围；
+另一方面，窄波束也可以大幅度降低多个节点之间的信号干扰，结合空间分集和复用技术，能有效提高无线网络的吞吐量。
+然而，定向天线的引入不可避免地会降低信号的覆盖角度，影响通信的效率。
+相较于全向天线的广播信道，使用窄波束进行信息广播往往需要将天线方向旋转一周、多次发送，以确保360度的覆盖范围，产生庞大的额外开销。
+此外，由于接收天线同样使用定向天线，定向自组网中还存在严重的耳聋效应\cite{choudhuryDeafnessMACProblem2004,gossainDeafnessProblemsSolutions2004}。
+节点间的数据传输需要接收目标节点的天线方向也正对指向发送节点，因此发送节点需要提前告知接收节点进行波束调整，这往往依赖于复杂的预约机制或者额外的控制信道。
+
+事实上，定向自组网的分布式网络结构以及定向天线的窄波束特性，会给网络通信协议的设计带来全新的挑战，尤其是对介质接入控制（Medium Access Control，MAC）协议以及路由协议的实现造成了很大的困难。
+如何充分考虑定向天线和自组网的特点，设计合理有效的MAC和路由协议应用于定向自组网的任务场景，也是无线通信领域亟待解决的技术难点。
+
+
+\subsection{协议引入流量感知和智能化的必要性}
+\label{ch1_sec1_subsec3}
+
+正如上一小节所提到的，定向自组网中的MAC和路由协议需求与传统的集中式网络以及全向MANET都有较大的不同。
+其中MAC层在开放式系统互连（Open System Interconnect，OSI）网络架构中位于网络层和物理层之间，主要负责用户之间无线链路资源的共享管理，MAC协议需要实现接入控制、资源调度、冲突避免等功能，为网络层提供可靠的传输服务，同时向高层协议屏蔽不同物理层协议的差异；
+路由协议则属于网络层，主要负责为多跳网络的数据传输提供合适的转发路径，同时还需要承担一部分拥塞控制的功能，而在移动自组网中，路由协议往往还需要支持对网络拓扑的实时维护\cite{kuroseComputerNetworkingTop2021}。
+定向自组网中协议设计的复杂之处则主要体现在以下几个方面：
+\begin{enumerate}
+    \item 由分布式节点组成的自组网在没有中心节点统一调度的情况下，单纯借助随机竞争的MAC协议，难以形成节点间一致的高效调度；
+    \item 窄波束定向天线会导致耳聋效应，数据广播和信道监听往往需要收发节点进行波束扫描，不论是对基于划分还是随机竞争的协议，都是巨大的开销；
+    \item 定向天线导致的广播和监听困难，也会使得路由协议中的常用的泛洪操作变得异常困难，路由信息的共享同样需要非常大的额外延迟；
+    \item 自组网的业务形态和流量分布模式丰富多变，传统的预分配策略通常都无法充分利用网络的资源，例如基于网络拓扑的路由协议以及基于划分的MAC协议；
+    \item 自组网节点的移动性导致网络拓扑是动态变化的，节点间的定向天线链路方向也需要实时维护，这对路由算法的动态适应性提出了更高的要求。
+\end{enumerate}
+
+因此，引入智能化算法能够使节点实时感知自组网中的拓扑、流量等多维信息，并通过自适应学习充分利用网络信息以更优化通信协议的设计，是颇具应用价值和现实必要性的研究点。
+事实上，图论、博弈论、排队论和随机过程等理论已经被广泛应用于复杂通信和网络问题的处理\cite{hanGameTheoryWireless2011}，而机器学习（Machine Learning，ML）尤其是强化学习（Reinforcement Learning，RL）算法更是可以用极小的开销来优化分布式节点的决策\cite{zhengSurveyReinforcementLearningBasedMAC2023}。
+
+本研究也旨在引入智能化方法，从定向自组网的MAC和路由协议设计出发，研究任务驱动场景下面向动态流量的时隙调度问题，以及移动定向链路场景中流量驱动的路由计算问题。
+希望在现有的MAC和路由协议上结合强化学习算法，使节点能借助流量感知的结果学习网络中的链路流量分布和动态拓扑情况，并自适应地调整对应的接入时隙分配和路由规划方案，从而解决上述技术难点，以进一步提高定向自组网的通信性能，改善吞吐量、传输时延、丢包率等指标。
+
+
+\section{研究现状与分析}
+\label{ch1_sec2}
+
+\subsection{定向自组网MAC协议研究现状}
+\label{ch1_sec2_subsec1}
+
+最初期的定向MAC协议通常在已有的全向自组网协议进行定向化改进，例如将ALOHA协议与定向天线直接结合，得到定向的时隙化ALOHA（Directional Slotted ALOHA，DSA）协议\cite{wardHighThroughputSlotted1993}。%\cite{zanderSlottedALOHAMultihop1990}。
+研究\parencite{singhDOAALOHASlottedALOHA2003,singhSmart80211bMACProtocol2004,singhSmartAlohaMultiHopWireless2005}则在DSA协议的基础上引入智能天线阵列，提出了基于波达方向（Direction of Arrival，DOA）的ALOHA协议，节点可通过天线阵列和DOA识别信号发送的方向，从而降低邻居发现和波束赋形的难度。
+文章\parencite{nasipuriMACProtocolMobile2000}和\parencite{koMediumAccessControl2000}则基于电气与电子工程师协会（Institute of Electrical and Electronics Engineers，IEEE）所提出的802.11标准，在全向载波侦听多址接入（Carrier Sense Multiple Access，CSMA）协议的基础上引入定向控制包，提出了定向CSMA协议（Directional MAC，DMAC），以实现定向链路的波束预约对准。
+
+当然，由全向MAC协议直接扩展得到的定向协议通常需要在定向自组网中保留全向天线，即要求节点支持定向传输、全向监听，从而对抗定向信道的耳聋效应。
+但是同时使用两种天线会产生额外的弊端，一方面同时运行两种天线的数据链路，对节点的硬件成本和功耗是非常大的开销。
+另一方面，工作于同一频段、功率的全向和定向天线传输范围差异较大，容易导致单向链路和非对称拓扑，也会进一步恶化自组网中的隐藏终端和暴露终端问题\cite{zhenglinDingXiangAdHocWangLuoYinCangYuBaoLuZhongDuanWenTiDeYanJiu2012}。
+
+为了避免使用全向天线，文章\parencite{huangBusytoneBasedDirectional2002}参考双忙音多址接入（Dual Busy Tone Multiple Access，DBTMA）协议，提出了使用定向天线的DBTMA（DBTMA with Directional Antenna，DBTMA/DA）。
+其使用不同频率的数据和控制子信道，通过控制信道传输忙音来指示节点繁忙与否，可以在一定程度上缓解链路的非对称。
+而\parencite{shihabDistributedAsynchronousDirectionaltoDirectional2009}的作者在定向CSMA协议的基础上通过旋转定向天线连续发送来模拟全向广播信道，使用额外的扫描开销来代替全向天线。
+此外，有研究者将节点分为基站和订阅者，由基站产生多个定向波束分别对准所有订阅者，从而避免使用额外的天线或频段，但其在网络形态上更接近于集中式的蜂窝网络，并不完全适用于定向自组网的分布式场景\cite{wangMBDMACMACProtocol2015}。
+
+除上述随机竞争的协议外，也有划分式全向MAC协议改进得到的定向协议，例如基于时分多址接入（Time Division Multiple Access，TDMA）的定向传输和接收算法（Directional Transmission and Reception Algorithm，DTRA）\cite{zhangDTRADirectionalTransmission2005}和时隙化定向虚拟载波侦听（Slotted Directional Virtual Carrier Sensing，SDVCS）\cite{tuNovelMACProtocol2013}。
+DTRA将时帧划分为三个部分，分别用于邻居发现、时隙预留和数据传输，可以实现分布式的定向TDMA调度，而无需任何中心基站、全向天线、控制信道以及模拟广播等额外手段，但是每一轮时帧都需要进行邻居发现和预约握手，会给数据传输带来巨大的控制时延。
+SDVCS则在DTRA的基础上引入竞争式协议中的虚拟载波侦听技术，以动态调整时隙预留阶段中的预约分配，减少节点波束间的空间干扰，但是对于调度和控制的复杂度并没有实质上的改进。
+
+更近期的研究结果倾向于将图论、随机过程和机器学习等智能化方法与MAC协议设计结合，来解决以上方案的不足之处。
+例如\parencite{alfouzanCollisionFreeGraphColoring2019}的作者使用图着色理论来解决定向自组网的时隙分配问题，通过对网络的链路进行分组染色，同一颜色的链路可以同时进行无碰撞的数据传输。
+这种基于图着色的MAC协议（Graph Coloring-based MAC，GC-MAC）可以在无需广播信道的情况下充分克服定向天线的耳聋效应，但其基于划分的设计不具备对不同任务场景和流量模式的适应能力。
+
+文章\parencite{singhDistributedCoordinationDeaf2010}和\parencite{mudliarPerformanceEvaluationMemory2017}设计了一种记忆导向的定向MAC协议（Memory Guided Directional MAC，MDMAC），借助马尔可夫决策过程（Markov Decision Process，MDP）建模，通过状态转移实现近似时分复用（Time Division Multiplexed，TDM）的调度。
+尽管MDMAC无需显式的资源分配就可以实现类TDM调度，但其要求定向天线能快速旋转方向以实现类似广播信道的感知，仍未摆脱对全向天线的依赖。
+而研究\parencite{tiwariAdaptiveLearningBased2017}则提出了使用强化学习的自适应定向MAC协议（Adaptive Learning Directional MAC，AL-DMAC），分布式节点可以通过过去时间内累积的学习经验，自适应的调整时隙分配，并与邻居达成隐式的协调调度。
+但AL-DMAC缺乏有效的流量感知手段，难以根据网络的流量分布调整合适的调度策略，在任务驱动场景下性能较差，业务形态变化后收敛速度缓慢。
+
+尽管定向MAC协议的智能化研究目前已经取得了很多成果，大部分的设计仍然无法同时兼顾定向链路时隙调度以及流量自适应两个问题，并且对动态流量的任务场景缺乏泛化能力，因此定向自组网中的智能MAC技术仍有很大的研究空间。
+
+
+\subsection{定向自组网路由协议研究现状}
+\label{ch1_sec2_subsec2}
+
+与定向MAC协议的发展历程类似，早期的定向自组网路由协议设计一般也基于已有的全向路由方案。
+例如\parencite{huDirectionalRoutingProtocols2008}的作者从全向按需驱动路由算法入手，引入位置坐标和波束方向等定向路由信息，在动态源路由（Dynamic Source Routing, DSR）和自组网按需距离向量路由（Ad Hoc On-Demand Distance Vector Routing，AODV）协议的基础上分别提出了定向的DSR（Directional DSR，DDSR）和AODV（Directional AODV，DAODV）协议。
+同样和初期的MAC协议相仿，DDSR和DAODV也都需要节点支持定向发送、全向接收。
+文章\parencite{gossainDRPEfficientDirectional2006}则提出了另一种基于DSR的定向路由协议（Directional Routing Protocol，DRP），相较于DDSR，DRP通过跨层联合设计来降低路由发起的开销。
+但是DRP需要高度配套的MAC协议实现波束对准和方向跟踪，以提供定向洪泛服务支持，实质是把定向广播的代价转移到了MAC层。
+
+除了按需驱动路由协议外，研究者也提出了适用于定向网络的表驱动路由协议，其中最具代表性的是在优化链路状态路由（Optimized Link State Routing，OLSR）基础上改良的定向路由方案。
+例如\parencite{alshabtatLowLatencyRouting2011}的作者率先提出了定向OLSR协议（Direction OLSR，DOLSR），引入定向路由信息的同时通过启发式算法减少多点中继（Multipoint Relay，MPR）节点的选择，从而降低路由泛洪的规模。
+尽管如此，DOLSR协议仍然使用定向天线旋转扫描来模拟全向监听，路由广播的开销在分布式场景中还是难以接受的。
+文章\parencite{zhangEnhancedOLSRRouting2020}则在DOLSR的基础上使用多波束天线，使得节点可以同时产生指向所有邻居方向的波束，从而克服定向信道的耳聋效应、降低路由泛洪的代价，但这无疑对自组网节点的硬件成本和功耗提出了过高的要求。
+
+较新的文章则开始尝试将深度学习和流量感知等技术融入到路由协议设计中，例如\parencite{trindadeRoutingLargeScale2014}和\parencite{chuIntelligentRoutingDirectional2023}分别提出了自组网热力路由（Heat Routing for Ad Hoc Networks，HRAN）和定向热力图优化路由（Directional Heat Map Optimization Routing，DHM-OPT）协议。
+HRAN算法将网络内的节点分布梯度建模为热力图，节点发起随机游走来构建路由，并通过布隆过滤器对存储和广播的拓扑信息进行筛选，从网络拓扑中筛选出预期流量密度较低的路径。
+DHM-OPT则设计了一种基于深度学习的路由方案，将网络的拓扑图、队列堆积以及天线波束感知等多维信息组合作为神经网络的输入，使节点能感知和预测网络的流量分布，从而规划出彼此避开拥堵的路径。
+以上两种算法都试图利用网络的拓扑、流量等信息优化路由计算以进行拥塞控制，但二者都假定节点可以轻易地获取整个网络的分布情况，这对分布式定向自组网而言往往是不现实的。
+
+为了解决上述耳聋效应、泛洪开销大、全局信息获取困难等问题，许多研究者使用强化学习算法来完成分布式路由决策。
+文章\parencite{liQGridQlearningBased2014}提出了一种基于Q学习的网格化路由协议（Q-learning and Grid Based Routing，QGrid），通过将地理区域划分为不同的网格，先选择最优下一跳网格，再从最优网格中选取最优下一跳车辆，适用于车载自组网。
+论文\parencite{jungQGeoQLearningBasedGeographic2017}和\parencite{jinRewardFunctionLearning2019}在QGrid的基础上提出了基于Q学习的地理自组网路由（Q-Learning-Based Geographic Ad Hoc Routing，QGeo），借助节点地理位置优化路由决策，同时奖励函数中还考虑了链路、位置信息的不完全或出错，以适应无人机自组网的移动性。
+文章\parencite{liuQMRQlearningBased2020}和\parencite{yangQLearningBasedFuzzyLogic2020}设计了基于Q学习的多目标优化路由（Q-learning Based Multi-obj-opt Routing，QMR），前者通过自适应Q学习改进了QGeo，使节点可以训练过程中修改Q学习参数，从而应对动态拓扑；
+后者则在QMR的基础上进一步使用节点能量状态、飞行状态等模糊逻辑参数来修正路径规划，从而在保持低跳数的同时优化能耗控制。
+\parencite{arafatQLearningBasedTopologyAwareRouting2022}的作者考虑使用两跳邻居信息来改进路由决策，扩展了以往仅计算一跳邻居的Q学习路由协议，提出了基于Q学习的拓扑感知路由（Q-Learning-Based Topology-Aware Routing，QTAR）。
+
+然而，以上基于Q学习的智能路由协议均为在线训练算法，当网络状态变化时节点需要实时重新训练，而在移动自组网中训练收敛速度往往比不上节点的动态性。
+为此，文章\parencite{liuARdeepAdaptiveReliable2020}引入了深度强化学习（Deep Reinforcement Learning，DRL），提出了使用DRL的自适应可靠路由（Adaptive and Reliable Routing with DRL，ARdeep）。
+ARdeep使用深度Q网络（Deep Q-Network，DQN）进行集中式的离线训练，并将DQN模型部署在节点上完成分布式决策，以避免移动场景下的在线重训练开销。
+研究\parencite{liuARGAILAdaptiveRouting2022}则使用生成对抗模仿学习（Generative Adversarial Imitation Learning，GAIL）来代替奖励函数设计，提出了使用GAIL的自适应路由协议（Adaptive Routing Protocol Using GAIL，AR-GAIL），通过生成式强化学习（Generative RL, GRL）改良DQN模型的离线预训练。
+
+虽然上述基于强化学习的路由方案都尝试考虑链路流量等多维信息，但均只用作分布式节点对不完全网络信息收集的感知补全，并未将流量控制作为路由规划的优化指标。
+因此可以说，已有的智能化定向路由协议仍然倾向于将最少转发跳数作为单一目标，而未充分考虑拥塞管理问题，定向自组网路由智能化研究仍然存在非常大的提升空间。
+
+
+\section{研究内容及贡献}
+\label{ch1_sec3}
+
+基于上述研究背景和现状分析，本文主要面向定向自组网中通信协议的智能化，针对任务驱动、移动拓扑、动态流量等复杂网络场景，尝试解决高性能的智能MAC和路由方案的设计难题，具体技术路线如\autoref{ch1Intro_fig_frame}所示。
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.7\paperwidth]{./ch1_intro/img_frame.pdf}
+    \caption{论文主要研究内容和技术路线}
+    \label{ch1Intro_fig_frame}
+\end{figure}
+
+MAC协议设计方面，针对定向自组网中由于定向耳聋效应的时隙调度困难，以及任务驱动场景下动态流量适应问题，本文提出一种持续强化学习（Continual RL，CRL）辅助的流量自适应图着色MAC策略。
+方案首先参考GC-MAC使用图着色算法来实现分布式节点的基本TDM调度，以回避定向天线的耳聋效应和广播开销；
+其次在TDM时帧中添加竞争阶段，节点通过DQN算法学习链路流量模型，并根据业务流量分布自适应调整时隙分配；
+最后引入CRL理论以改进DQN算法训练过程，进一步提升协议对任务驱动场景下动态链路流量的收敛性能。
+
+路由协议设计方面，针对定向自组网中路由信息广播困难、拓扑高移动性等难点，本文提出一种基于GAIL的流量驱动定向路由算法。
+协议首先考虑网络拓扑、转发时延、链路流量等多维度量，设计了改进的Dijkstra算法，以计算低时延、拥塞避免的全局静态路由；
+其次使用GAIL对DQN模型进行离线训练，将计算得到的静态路由作为专家策略，使分布式节点能根据不完全的路由感知信息学习全网状态信息以规划路由；
+最后提出离线生成、在线计算的路由方案，节点维护邻居状态信息并输入DQN可直接得到路由结果，从而提升协议在移动场景下的适应能力。
+
+文章的主要内容共分为五个章节，各章内容具体安排如下：
+
+第一章为绪论。
+该章从定向自组织网络的历史背景和研究现状出发，分析定向自组网协议智能化的目的和意义。
+首先介绍了自组网的特点和应用前景，以及定向自组网被提出的动机；
+随后介绍定向天线的引入给自组网带来的影响，并简要分析了定向自组网中MAC和路由协议的设计难点，以阐述流量感知和智能化方法的必要性。
+同时从MAC和路由两方面入手分析定向自组网协议的研究现状，举例说明了传统协议的发展进程，以及协议智能化的研究成果。
+最后对本研究的主要贡献以及结构安排做了梳理。
+
+第二章主要介绍定向自组网智能化协议的技术原理。
+首先对定向自组网中的MAC和路由协议的设计方法进行分类描述，对常用的定向MAC协议以及路由策略中的重要算法进行了具体阐释，并举例说明一些现有的智能化方案。
+其次介绍强化学习的基本原理，并重点讲解了本文选择与协议设计结合的主要智能化方法DQN算法，最后对文章所使用的两种强化学习优化改进理论进行原理说明。
+
+第三章对基于强化学习的流量自适应MAC协议研究进行了详细说明。
+首先介绍协议面向的自组网模型，包括基于图着色的网络节点和任务驱动场景下的链路流量模型，并对主要参考的基线方案GC-MAC的原理进行说明。
+其次详细阐述所提出的智能化MAC协议，包括实现基于图着色和强化学习的流量自适应MAC协议，使用CRL理论对定向MAC进行分析优化，以及最终的CRL辅助的MAC策略。
+最后在动态链路流量的定向自组网场景下对协议进行多指标仿真，与其他基线方案对比，以验证所设计的MAC策略对网络通信性能和自适应能力的提升。
+
+第四章具体阐述了基于GRL的流量驱动路由协议的设计过程。
+首先介绍系统模型和问题描述，包括定向自组网中的多跳转发和路由延迟模型，并对现有主要的强化学习辅助的路由方案原理进行梳理。
+其次具体介绍所提出的智能化路由协议，包括通过拓扑、流量等多维链路指标计算全局路由，使用GAIL对DQN模型进行离线预训练，以及最终的基于生成式DQN的在线路由计算维护策略。
+最后在移动拓扑的定向自组网场景中对协议进行仿真测试，并和现有基线方案对比，以说明所提出的路由策略在通信效率和可靠性等方面的改进效果。
+
+第五章对本文的研究成果做了总结，并提出了未来的研究方向。

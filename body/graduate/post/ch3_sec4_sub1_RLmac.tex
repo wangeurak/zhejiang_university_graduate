@@ -1,0 +1,101 @@
+针对GC-MAC在非均衡链路流量下的不足之处，本文提出了一种使用DQN强化学习辅助改进的MAC协议（RL-assisted MAC，RL-MAC），其超帧结构如\autoref{ch3MAC_fig_RLframe}所示。
+协议首先对TDMA时帧做了修改，每隔$k$个GC-MAC时帧插入一个竞争阶段，节点在该阶段中使用DQN算法根据流量感知结果优化时隙分配策略。
+其中，可以通过预设超参数$k$来调整GC-MAC固定分配所占的比重，$k$越大表示策略越倾向于边着色平均分配；而当$k=0$时，协议转化为使用强化学习的纯竞争式方案。
+竞争阶段包含$L$个TDMA时隙，与GC-MAC时帧类似，每个TDMA时隙也都分为两个最小时隙，用于进行邻居链路上的双向竞争数据接入。
+其中，竞争阶段长度$L$也是一个可预设的超参数，代表了节点需要优化决策的动作长度。
+而RL-MAC时帧的总长$L_{\rm RL}$则取决于时间同步的精度可以维持的最大周期，因此在设置超参数$k$和$L$时需要满足约束：$k \cdot C + L \leq L_{\rm RL}$。
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.55\paperwidth]{./ch3_mac/img_frameRL.pdf}
+    \caption{RL-MAC协议的超帧结构}
+    \label{ch3MAC_fig_RLframe}
+\end{figure}
+
+基于上述超帧结构设计，智能体使用DQN算法来学习网络内的链路流量分布，优化时帧中竞争阶段的时隙分配，并最终与邻居节点达成一致的调度决策。
+本文结合定向自组网的数据接入过程以及网络通信的相关技术指标，对强化学习框架中的状态、动作、奖励值等要素定义如下。
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{状态}
+\end{itemize}
+
+智能体观察并记录数据接入过程中所有邻接链路的流量统计信息，并将观测结果$o_t$作为当前时刻$t$环境状态的估计值$\hat{s}_t$，输入到DQN中感知网络的流量分布。
+若不做特殊说明，在后文中都将智能体对环境的观测直接作为状态量以简化模型：$s_t = \hat{s}_t = o_t$。
+节点所观测的链路信息包括上一个时间步中如下统计量：
+\begin{enumerate}
+    \item 上层分发到各颜色的邻居链路上的DATA数量：$\bm{u}_t=[u^t_1,u^t_2,\cdots,u^t_C]$。
+    \item 各颜色链路的缓存队列长度：$\bm{q}_t=[q^t_1,q^t_2,\cdots,q^t_C]$。
+    \item 从各颜色链路接收到的DATA数量：$\bm{d}_t=[d^t_1,d^t_2,\cdots,d^t_C]$。
+\end{enumerate}
+
+进而，环境的状态$s_t$被定义为上述统计量的拼接，可以用一个长度为$3C$的向量来表示：$s_t = \left[ \bm{u}_t,\bm{q}_t,\bm{d}_t \right] \in \mathbb{N}^{1 \times 3C}$。
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{动作}
+\end{itemize}
+
+根据当前所观测的环境状态$s_t$，智能体选择能使DQN算法的$Q$值函数最大化的动作$a_t$。
+而每次采取行动，节点都需要将竞争阶段中的所有时隙各自分配给某种颜色的链路，因此智能体动作可以被描述为一个长度为$L$的颜色向量：$a_t = \left[ a^t_1, a^t_2, \cdots, a^t_{L} \right] \in \mathbb{N}^{1 \times L}$。
+其中，由$a^t_l \in \{ 1,2,\cdots,C \}$所构成的序列表示，对于当前时间步$t$中的所有TDMA时帧，节点将竞争阶段中的$L$个时隙分别分配给了颜色为$a^t_1$至$a^t_{L}$的邻接链路，从而实现根据流量分布来自适应地调整时隙调度策略。
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{奖励值}
+\end{itemize}
+
+为了使DQN的训练结果能充分优化节点数据接入的效率，考虑使用网络的通信指标来计算回报。
+智能体在选择动作$a_t$后，会记录当前时间步$t$中的通信统计量用于计算奖励值$r_t$，包括时隙占用率、单跳传输时延、丢包率、数据过期率等组成部分：
+\begin{enumerate}
+    \item 时隙占用率$y_t$定义为在时间步$t$的所有时帧中，节点进行有效数据传输或接收的时隙数量占所有时隙总数的比例；$y_t$越高表示资源利用率越高，同时也表征了节点与邻居的动作策略间的匹配程度。
+    \item 传输时延$\tau_t$定义为在时间步$t$中节点收发的所有数据包的平均单跳传输延迟，延迟从该数据进入缓存队列开始计时至收到ACK回应，若ACK等待超时则以数据的生存时间（Time To Live，TTL）计算；$\tau_t$代表了传输的效率，若网络资源调度不合理导致部分链路流量拥塞，那么延迟将非常大。
+    \item 丢包率$l_t$定义为在时间步$t$中节点发送后未收到ACK回应的数据包数量，占发送数据包总数的比例；若时间步$t$没有发送任何数据，$l_{t}$取默认值0.5；$l_{t}$主要表征节点和邻居决策的一致性，若邻居间的链路时隙选择差异很大，那么就会导致大量的传输失败丢包。
+    \item 数据过期率$x_t$定义为在时间步$t$中因超过TTL时限或者连续传输失败次数超过上限而被丢弃的数据包数量，占放入节点缓存队列的数据包总数的比例，若时间步$t$没有任何缓存数据，$x_{t}$取默认值0；与传输延迟、丢包率类似，$x_{t}$同样反映了通信的效率和可靠性。
+\end{enumerate}
+
+从而，奖励值$r_t$可以通过\autoref{ch3MAC_eq_reward}计算，其中超参数$R_{y}\in\mathbb{R}^{+}$为$y_t$的奖励系数，而$P_{\tau},P_{l},P_{x}\in\mathbb{R}^{+}$则分别为$\tau_t$、$l_t$、$x_t$对应的惩罚因子。
+可见$r_t$与时隙占用率呈正相关，与传输时延、丢失率和数据过期率则呈负相关，因此DQN的优化目标就是提高通信可靠性、降低传输时延，而通过预设超参数$\{R_{y},P_{\tau},P_{l},P_{x}\}$就可以调整各通信指标占奖励值计算的影响权重。
+\begin{equation}
+    \label{ch3MAC_eq_reward}
+    r_t = R_{y} \cdot y_{t} - P_{\tau} \cdot \log\tau_{t} - P_{l} \cdot l_{t} - P_{x} \cdot \log\left( \frac{1}{1-x_{t}} \right).
+\end{equation}
+
+使用上述设计的MAC协议后文称之为RL-MAC，对于一个给定流量模型的环境$e$，智能体通过DQN算法感知链路流量分布，并倾向于将更多时隙分配给流量负载更高的链路，且与邻居决策协调一致，从而实现更优的时隙调度。
+RL-MAC中的所有策略均包含于本章后续提出的优化方案中，在此仅给出如\autoref{ch3Mac_alg_RLMAC}所示的伪代码，对算法实现的具体介绍可参照\autoref{ch3_sec4_sub3}中的对应说明。
+此外，在任务驱动场景中，当网络切换任务时流量分布也随之变化，导致智能体所处的环境变得不稳定，此时原始DQN算法容易出现收敛困难等问题，因此本文引入了CRL理论对DQN进行改进。
+
+\begin{algorithm}[t]
+    \songti \zihao{5}
+    \floatname{algorithm}{算法}
+    \caption{基于流量感知和DQN辅助的图着色定向自组网MAC策略}
+    \label{ch3Mac_alg_RLMAC}
+    \begin{algorithmic}[1]
+        \STATE 全网完成邻居发现、路由规划和边着色计算，每个智能体分布式执行以下步骤
+        \STATE 初始化DQN训练参数：$\theta \leftarrow \bm{0}$, $\theta' \leftarrow \theta$, $\epsilon \leftarrow \epsilon_{\max}$, $mem \leftarrow \varnothing$
+        \FOR{$eps = 1:N_{\rm ep}$}
+            \STATE 观测初始状态$s_0$
+            \FOR{$t = 1:T$}
+                \STATE 使用$\epsilon$贪婪策略选择动作$a_t$，采取动作$a_t$进行一个时间步的数据接入，观测新状态$s'_t$，通过\autoref{ch3MAC_eq_reward}计算奖励值$r_t$，并将四元组$(s_t,a_t,r_t,s'_t)$放入经验池$mem$
+                \IF{$|mem| \geq mem\_thd$}
+                    \STATE 从$mem$中取出一个mini-batch数据集$\mathcal{B}$
+                    \FOR{\textbf{each} $(s_j,a_j,r_j,s'_j) \in \mathcal{B}$}
+                        \STATE $targetQ_j = r_j + \gamma\max_{a'}Q(s'_j,a'_j;\theta')$
+                    \ENDFOR
+                    \STATE 根据\autoref{ch3MAC_eq_MSEloss}和\autoref{ch3MAC_eq_SGD}，使用SGD最小化损失函数$\mathcal{L}(\theta)$来更新参数$\theta$
+                \ENDIF
+                \STATE $s_{t+1} \leftarrow s'_t$
+            \ENDFOR
+            \STATE $\epsilon \leftarrow \max(\epsilon\cdot\epsilon_{\rm decay}, \epsilon_{\min})$
+            \IF{$eps \ \% \ D = 0$}
+                \STATE $\theta' \leftarrow \theta$
+            \ENDIF
+        \ENDFOR
+    \end{algorithmic}
+\end{algorithm}

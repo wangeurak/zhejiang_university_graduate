@@ -1,0 +1,196 @@
+\newpage
+
+\section{定向路由和数据传输方案实现}
+\label{finalRoute}
+
+本节主要对定向网络路由和拓扑控制方案，以及定向数据传输接入控制算法的实现进行具体说明。
+首先介绍基于全向OLSR路由的基础定向路由方案作为对照组，并进一步复现基于环的定向路由算法来降低传输时延，同时对不进行路由转发的链路进行剪枝，以实现网络拓扑控制。
+在定向路由得到拓扑的基础上，使用基于边着色的数据分发与传输策略，以减少发生数据包丢失与碰撞的可能性。
+
+
+\subsection{定向路由与拓扑控制算法}
+
+\subsubsection{基于全向OLSR的基础定向路由方案}
+
+全向路由通过OLSR路由协议实现，直接复用现有的算法模块，在此不对其原理和实现做过多介绍。
+OLSR协议是一种标准化的表驱动式路由协议，其在经典链路状态算法的基础上，为了适应无线自组网的需求，进行了如下优化：
+\begin{enumerate}
+    \item 采用多点中继机制以减少路由包的泛洪：节点在邻居节点中选择部分节点作为多点中继节点（Multipoint Relays, MPR），只有MPR节点才会才会转发该节点发送的路由包，其他非MPR节点只接收、处理而不进行转发。
+    相较于经典链路状态算法中每个节点在首次收到一个路由包时都会对其进行转发，无疑能显著减少网络中转发的路由包数量，降低广播泛洪的规模。
+    \item 缩减路由包的大小：节点并不发布与所有邻节点相连的链路信息，而只发布与其多点中继选择节点（MPR Selector）之间的链路。
+    节点定期发送TC（Topology Control）包来广播中继选择节点的链路信息，以帮助其他节点建立到它的路由、维护网络拓扑。
+    通过节点间周期性的信息交互，在降低节点负载的同时最终使得网络中的每个节点都保存有到网络中所有可达目的节点的路由。
+\end{enumerate}
+
+基础定向路由方案基于全向OLSR路由的结果实现，定向组网结束后，节点先在全向信道进行全向OLSR快速路由，在全向路由表的基础上进行定向路由构建。
+节点首先根据全向路由表获取全向下一跳节点$v$，并通过定向组网的拓扑结果判断是否已经与$v$构建了定向链路。
+若$v$是已经波束对准的定向邻居，则将其作为下一跳定向路由转发的节点。
+否则从节点所维护的全向二跳邻居节点中选择距离最近的节点$u$，判断是否已经与$u$定向波束对准。
+若已经与$u$对准，则将其作为下一跳定向路由转发的节点；
+否则就从所有完成了定向对准的邻居中选择距离最近的节点$z$，与其构建路由转发表。
+
+
+\subsubsection{环定向路由算法与拓扑控制}
+
+由于节点在组网完成之后可能会丢失GNSS信息，同时节点的移动性也会造成定位误差，因此使用基础定向路由方案进行转发时可能会频繁发生由于波束方向变化导致的丢包，进而引发过多的预约重传、波束对准以及路由维护。
+在极端情况下，甚至在每一跳定向数据传输之前，收发节点间都需要进行波束对准，这将使得网络性能严重受限。
+
+为了避免频繁的邻居发现和波束对准，本设计考虑使用一种基于环的定向路由算法\cite{wangYongYuWuRenXiTongZiZuZhiWangLuoDeHuanDingXiangLuYouSuanFaJiCunChuJieZhi2021}。
+该算法试图将尽可能多的节点的转发链路连成一个环，其余环外节点以若干条“支路”的形式挂在环上，对剩余不使用的通信链路进行拓扑控制剪枝，不作为路由拓扑结果图中的边。
+因此环定向路由算法拓扑结果中的节点邻居较少，其中大部分节点的邻居数仅为2，与节点天线数量相当。
+此时节点可以无需进行波束切换而与于大部分链路保持通信，通过定时发送长度较小的ALIGN帧握手来进行波束跟踪，以避免长数据帧的重传。
+当然，将大部分节点连成一个环会增加数据的转发次数，在节点数量取32的情况下，最大路由跳数可能会达到16跳，这无疑是通过牺牲转发跳数来规避频繁波束对准的时间开销。
+
+环定向路由方案的算法流程如\autoref{routeCircleRoute}所示，其过程可描述如下：
+\begin{enumerate}
+    \item 节点位置信息收集：初始化时每个节点通过先验信息或定位系统已知全网节点的初始位置信息，当节点发生移动时，可通过信息交互进行位置信息更新。
+    \item 全网定向天线连接关系矩阵计算：通过节点位置信息计算节点间距离，根据定向天线传输距离和节点间距离计算节点间链路连接情况，从而得到全网定向天线连接关系矩阵。
+    \item 基于环的定向天线控制拓扑计算：考虑全网定向天线连接关系矩阵所形成的拓扑图为无向图，利用DFS算法遍历所有节点作为起始节点，进行环搜索得到最大环。
+        遍历剩余的孤立节点，依次找到与环上节点存在连接关系的节点，直到所有剩余节点与环建立连接，最终得到基于环的定向天线控制拓扑。%（路由拓扑计算的C代码实现可见于附录A）
+    \item 基于环的定向路由计算：根据所得到的网络拓扑，对不同拓扑位置的节点进行分类。
+        包括环上节点、直接连接节点和间接连接节点，环上节点定义为通过环搜索得到的在环上的节点；
+        直接连接节点定义为非环上但与环上节点存在连接关系的节点；
+        间接连接节点定义为非上述二类节点，但与二者存在连接关系的节点。
+        根据源节点和目的节点的类型，选择路由计算方式，得到基于环的定向路由：
+        \begin{enumerate}
+            \item[a)] 源节点为环上节点：若目的节点也为环上节点，则下一跳节点为环上距离目的节点更近的邻居节点；
+                若目的节点为直接连接节点，此时如果环上连接节点不是源节点，那么下一跳节点为环上距离目的节点更近的邻居节点，否则下一跳节点为目的节点；
+                若目的节点为间接连接节点，下一跳节点为源节点一跳邻居中距离目的节点最近的节点。
+            \item[b)] 源节点为直接连接节点：若目的节点为环上节点或直接连接节点，下一跳节点为源节点与环连接的环上连接节点；
+                若目的节点为间接连接节点，下一跳节点为源节点一跳邻居中距离目的节点最近的节点。
+            \item[c)] 源节点为间接连接节点：下一跳节点均为源节点一跳邻居中距离目的节点最近的节点。
+        \end{enumerate}
+    \item 收集更新节点位置信息，并更新定向路由表。
+\end{enumerate}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.55\paperwidth]{route/route_circleRoute.pdf}
+    \caption{环定向路由算法流程}
+    \label{routeCircleRoute}
+\end{figure}
+
+
+\subsection{基于边着色的定向数据传输策略}
+\label{finalRouteGCP}
+
+正如前文在\autoref{finalSystemGCP}中提到的，需要对定向路由计算和拓扑控制后的网络图进行边着色，以实现数据接入控制时的空间资源复用。
+节点为不同颜色的边分配天线，对于边着色序号不超过2的邻居，可以用不同的天线同时进行通信而不发生冲突；
+对于颜色序号大于2的邻居，就需要通过时分连通的方式，周期性地切换波束访问这些链路。
+
+\subsubsection{Misra \& Gries边着色算法实现}
+
+由于边着色问题为NP完全问题，其最优解至少需要指数级别的算法复杂度，本设计考虑使用Misra \& Gries算法计算边着色的次优解。
+Misra \& Gries算法是求解GCP的已知最快“几乎最优”算法，其时间复杂度为$O(|E||V|)$，能在多项式时间内找到任意无向图$G=(V,E)$的一种边着色方案。
+同时算法保证最多使用$\Delta(G)+1$种颜色，即着色数至多比最优解多1，其具体实现如下\cite{misraConstructiveProofVizing1992}：
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{扇与扇的旋转}
+\end{itemize}
+
+对于图$G$中节点$u,v \in V$之间的边$(u,v) \in E$，用$c(u,v)$来表示这条边所使用的颜色。
+若对$\forall v_i \in V , \ \forall (u,v_i) \in E$，都有$c(u,v_i)\neq c$，则称颜色$c$对节点$u$未使用。
+由此定义数据结构扇（Fan），顶点$u$的一个扇定义为一个满足如下条件的顶点序列，记为$F[1:k]$：
+\begin{enumerate}
+    \item 序列$F[1:k]$中的每一个元素$F[i]$都是$u$的邻居节点；
+    \item 边$(F[1],u)$未着色，其余扇边均着色（定义边$(F[i],u)$为扇边）；
+    \item 边$(F[i+1],u)$的颜色对$F[i]$未使用（$1 \leq i<k$）。
+\end{enumerate}
+
+对于给定的节点$u$的一个扇$F[1:k]$，定义操作扇的旋转（Fan rotating）如下（由于扇边$(F[i+1],u)$的颜色对$F[i]$未使用，因此扇的旋转不会使得边着色方案失效）：
+\begin{enumerate}
+    \item 令$c(F[i],u)=c(F[i+1],u)$，其中$i:1 \rightarrow (k-1)$；
+    \item 令边$(F[k],u)$取消着色。
+\end{enumerate}
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{路径与路径的翻转}
+\end{itemize}
+
+数据结构路径（Path）$cd_u$定义为经过节点$u$且只由$c$、$d$两种颜色的边所组成的最大路径。
+很显然对于给定的两种颜色，每个节点仅存一条这样的最大的路径。
+对于给定的路径$cd_u$，路径的翻转（Path inverting）即把路径上颜色为$c$的边染成颜色$d$，颜色为$d$的边染成颜色$c$。
+路径的翻转同样不会改变边着色方案的有效性：对于路径中间的节点，翻转只是互换了两条邻接边的颜色；路径两头的节点则会“释放”出一种新的颜色，例如原先使用了$c$而未使用$d$，翻转后变为使用了$d$而未使用$c$。
+如果$u$是$cd_u$中未使用颜色$c$的一端，那么路径翻转之后，$u$将未使用颜色$d$。
+
+基于上述数据结构以及对数据结构的相关操作，便可构造Misra \& Gries边着色算法的具体实现，其伪代码可见于\autoref{alg:M_G_GCP}。
+\begin{algorithm}[htbp]
+    \songti \zihao{5}
+    \floatname{algorithm}{算法}
+    \renewcommand{\algorithmicrequire}{\textbf{输入:}}  
+    \renewcommand{\algorithmicensure}{\textbf{输出:}} 
+    \caption{Misra \& Gries边着色算法}
+    \label{alg:M_G_GCP}
+    \begin{algorithmic}[1]
+        \REQUIRE    $E$: \ 图$G=(V,E)$边着色前的边集合
+        \ENSURE     $E$: \ 图$G=(V,E)$边着色后的边集合
+        \STATE      $A \leftarrow E$
+        \WHILE      {$A \neq \varnothing$}
+            \STATE  找出任意一条边$(u,v) \in A$
+            \STATE  找出任意一个关于节点$u$的最大扇$F[1:k]$，使其满足$F[1]=v$
+            \STATE  找出关于节点$u$的路径$cd_u$，使其满足颜色$c$对节点$u$未使用，颜色$d$对节点$F[k]$未使用
+            \STATE  翻转路径 $cd_u$
+            \STATE  $F' \leftarrow \left\{ F[1],F[2],\cdots,w \right\}$，其中$w$满足$w \in F$且颜色$d$对$w$未使用
+            \STATE  旋转扇 $F'$
+            \STATE  $c(u,w) \leftarrow d$
+            \STATE  $A \leftarrow A - (u,v)$
+        \ENDWHILE
+        \RETURN     $E$
+    \end{algorithmic}
+\end{algorithm}
+
+
+\subsubsection{算法可行性验证}
+
+如\autoref{alg:M_G_GCP}所示，Misra \& Gries算法每一次while循环会从未染色的边集$A$中选择一条边$(u,v)$，并在当前循环结束后将其从$A$中删除。
+因此只要每次循环都能为所选择的边$(u,v)$正确着色，那么循环结束后所有边都将完成着色。
+其中每次循环处理的合理性讨论如下：
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item 若$F$中只有$F[1]=v$一个节点（例如第一次进入循坏）
+        \begin{enumerate}
+            \item 那么路径$cd_u$也只有$u$一个节点，否则就存在节点$z$满足$c(u,z)=d$，而$d$对$v$未使用，根据扇的定义就有$F[2]=z$，这与$F$中只有$v$一个节点矛盾；
+            \item 进一步说明$u$同时未使用颜色$c$和$d$；
+            \item 由于$cd_u$只有节点$u$，即$cd_u$中边的数量为0，不进行路径翻转，也就不影响节点$v$未使用$d$；
+            \item 此时$w=v$，$F'=F$，经过扇的旋转后，边$(u,v)$将被正确着色为$d$。
+        \end{enumerate}
+    \item 若$F$中不只有$v$一个节点，只要保证能够在$F$中找到节点$w$，就能将边$(u,v)$正确着色为$c(F[2],u)$
+        \begin{enumerate}
+            \item 若$F$中没有颜色为$d$的边，即不存在$c(F[i],u)=d$
+                \begin{enumerate}
+                    \item[a)] $cd_u$只有$u$一个节点，否则就存在节点$z$满足$c(u,z)=d$，而$d$对$F[k]$未使用，根据扇的定义就可以有$F[k+1]=z$，这与扇最大化相矛盾；
+                    \item[b)] $cd_u$边数量为0，不进行路径翻转，不影响$F$中的节点是否使用过颜色$d$；
+                    \item[c)] 此时$w$可以是$F$中任何一个未使用$d$的节点。
+                \end{enumerate}
+            \item 若$F$中有颜色为$d$的边，即存在$c(F[i],u)=d$
+                \begin{enumerate}
+                    \item[a)] 根据扇的定义，$d$对$F[i-1]$未使用，且$F[i-1] \neq F[k]$；
+                    \item[b)] 此时若$F[i-1]$不在$cd_u$中，那么路径翻转将不影响$F[i-1]$，可以取$w=F[i-1]$；
+                    \item[c)] 若$F[i-1]$在$cd_u$中，那么其必定是$cd_u$的末尾，而$F[k]$不在$cd_u$中，路径翻转将不影响$F[k]$，可以取$w=F[k]$。
+                \end{enumerate}
+        \end{enumerate}
+\end{itemize}
+
+综上，算法的每一次循环都能为边$(u,v)$正确着色，进而Misra \& Gries算法能为所有边正确着色，其可行性论证完毕。
+算法的C代码实现可见于附录A，对于输入无向图$G$的邻接矩阵$graph$，可以得到颜色数$color\_num$不超过最大度加一（$\Delta(G)+1$）的着色方案，其测试结果如\autoref{routeGCPtest}所示。
+此例中节点数量$N_0=6$，节点最大度$\Delta(G)=5$，使用颜色数$color\_num =5= \Delta(G)$，着色方案恰为最优解。
+\begin{figure}[htbp]
+    \centering
+    \subfigure{
+        \includegraphics[height=0.25\paperwidth]{route/route_gcpA.pdf}
+    }
+    \subfigure{
+        \includegraphics[height=0.25\paperwidth]{route/route_gcpB.pdf}
+    }
+    \caption{边着色算法测试示例}
+    \label{routeGCPtest}
+\end{figure}

@@ -1,0 +1,141 @@
+\subsection{定向自组网MAC协议}
+\label{ch2_sec2_subsec1}
+
+MAC层在OSI七层网络架构中属于数据链路层的子层，负责协调节点对同一介质的访问，为高层协议提供可靠传输服务。
+而MAC协议除了完成组帧解帧、差错控制等功能之外，还需要负责避免节点接入信道时的冲突，降低碰撞发生的概率。
+可以说，协议能否对信道资源做出合理分配并有效避免碰撞，在很大程度上决定了网络通信的效率和可靠性。
+传统的无线MAC协议根据信道资源的调度方式不同，分为基于划分和基于竞争的两大类，并在此基础上扩展出定向自组网MAC协议和智能化方案\cite{zhouWuRenJiQunZiZuWangMACXieYiZongShu2024}。
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{基于划分的自组网MAC协议}
+\end{itemize}
+
+基于划分的MAC协议一般通过多路复用（多址接入）技术，将信道在某个维度划分为若干个正交或准正交的子信道，并分配给不同节点，从而使得网内节点能互不干扰地访问共享信道。
+常用的信道划分式的MAC协议包括时分多址接入、频分多址接入（Frequency Division Multiple Access，FDMA）、码分多址接入（Code Division Multiple Access，CDMA）和空分多址接入（Space Division Multiple Access，SDMA）等，
+分别在时间、频率、编码以及空间等不同维度分配子信道，如\autoref{ch2Theory_fig_xdma}所示。
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.7\paperwidth]{./ch2_theory/img_XDMA.pdf}
+    \caption{基于划分的MAC协议原理示意图}
+    \label{ch2Theory_fig_xdma}
+\end{figure}
+
+TDMA协议将时间切分为周期性的时帧，并将每个时帧划分为若干时隙分配给不同的节点，每个时隙仅有一个节点进行数据传输，其他节点处于监听状态，从而避免数据碰撞。
+时分接入要求节点间能保持良好的时间同步，以确保时隙的对齐，因此需要在TDMA时帧之间插入额外开销进行同步维护\cite{yangSlotSynchronousMethod2007}。
+FDMA则将信道划分为不同频率的子信道，每个节点各占用一个不同的频段进行数据传输，可以同时传输数据而不相互干扰。
+然而，当网络中节点数量较大但业务频率较低时，整个频带将仅有少数频段被有效使用，导致严重的频谱浪费\cite{ribeiroOptimalFDMAWireless2008}。
+CDMA为每个节点分配相互正交的伪随机地址码，并将其作为扩频序列进行调制，从而使得节点能无冲突地共享时域和频域。
+但在大规模网络中，节点数量的增多和远近效应的加剧将使得扩频序列难以严格正交，产生地址间干扰，影响CDMA系统的容量\cite{ramosInterferenceEvaluationCDMA2006}。
+SDMA则对空间域进行复用，通过智能天线产生多个定向波束，支持节点和多个邻居进行同时、同频的无干扰通信。
+而多波束的产生和维护往往需要结合多入多出技术，这对分布式节点的算力和功率负担过重，更多用于中心式基站和移动终端间的通信\cite{kountourisTransmissionCapacityScaling2009}。
+
+基于划分的协议在扩展至定向自组网场景时，往往需要全向天线的辅助来应对定向信道的耳聋效应，即要求节点支持定向发送、全向接收。
+此外，FDMA、CDMA、SDMA各自因为频谱利用率低、扩频码非正交、多波束生成等问题，难以满足分布式定向网络的需求，因此基于TDMA的定向化改进更为普遍。
+例如文章\parencite{zhangDTRADirectionalTransmission2005}和\parencite{tuNovelMACProtocol2013}分别提出了DTRA以及SDVCS，二者都在TDMA的基础上设计握手机制来预留时隙，以避免使用全向天线或者定向扫描模拟全向信道带来的弊端。
+但是在每次数据传输之前都进行邻居发现和时隙预约，无疑会增大传输时延、降低通信效率。
+% SDVCS则在DTRA的基础上引入虚拟载波侦听，试图优化预约握手阶段的设计，但对于时帧中的额外控制开销并没有明显的降低。
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.4\paperwidth]{./ch2_theory/img_DTRA.pdf}
+    \caption{DTRA协议的TDMA超帧结构}
+    \label{ch2Theory_fig_DTRA}
+\end{figure}
+
+以DTRA协议为例，时帧分为邻居发现、时隙预约、数据传输三个阶段，如\autoref{ch2Theory_fig_DTRA}所示。
+对于每轮TDMA时帧，首先进行邻居节点发现；
+对于首个时帧，需要进行全网的完整邻居发现以构建定向链路，可以证明，在使用节点编码的策略下，整个过程不会超过$\frac{2\pi}{\theta_{\rm main}}\log_2{\lceil N \rceil}$次波束扫描\cite{zhangPureDirectionalTransmission2005}，
+时间复杂度为$O\left( \frac{\log N}{\theta_{\rm main}} \right)$，其中$\theta_{\rm main}$是定向天线的波束宽度，$N$是节点数量；
+而对于后续时帧，节点仅需要与邻居进行链路波束信息的维护，时间复杂度为常量级$O(1)$。
+完成邻居发现后，节点通过三轮握手时隙预约，每一轮均以TDMA的方式划分时隙给$N$个节点，在三轮握手中节点在各自时隙依次完成预约的发起、回复和确认。
+最后节点按照预约结果，节点在数据传输阶段的各时隙将波束指向握手成功的邻居进行数据传输。
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{基于竞争的自组网MAC协议}
+\end{itemize}
+
+与基于划分的方案不同，基于竞争的MAC协议不对信道资源进行直接调度，节点间遵循一套预先定义的规则，通过重复发送来争用信道资源，并通过信道监听、预约握手等机制解决随机接入的碰撞问题\cite{luWuXianZiZuWangJingZhengLeiMACXieYiFenXiJiYanJiu2011}，
+常见的竞争式MAC协议包括ALOHA、CSMA、带碰撞检测的CSMA（CSMA with Collision Detection，CSMA/CD）、带碰撞避免的CSMA（CSMA with Collision Avoidance，CSMA/CA）等以下几种：
+\begin{enumerate}
+    \item ALOHA：作为最早的竞争式协议，ALOHA允许节点有待传输业务就随时发送，发生碰撞则每隔一个时隙以概率$p$重传直至发送成功；
+        改进后的时隙化ALOHA规定只能在整时隙发包，可以提高传输成功的概率至两倍\cite{thomopoulosSimpleVersatileDecentralized1988}。
+        纯随机接入的ALOHA协议虽然实现简单，但缺乏可靠性保障，难以支撑高负载网络。
+    \item CSMA：CSMA协议在ALOHA的基础上增加了载波侦听，节点仅当监听到信道空闲才能发送数据。
+        根据侦听策略的不同分为，坚持CSMA，监听到信道空闲立刻发送，信道繁忙则继续监听；
+        非坚持CSMA，监听到信道空闲立刻发送，信道繁忙则随机等待一段时间再监听；
+        $p$-坚持CSMA，监听到信道空闲在每个时隙以概率$p$发送直至传输成功，信道繁忙则等到下一时隙再监听\cite{brunoOptimizationEfficiencyEnergy2002}。
+    \item CSMA/CD：为了进一步解决竞争冲突，CSMA/CD协议向原始CSMA中引入了随机退避机制。
+        其要求节点在发送过程中仍维持信道侦听，监听到碰撞发生则立刻停止传输并进行随机退避，退避结束后再尝试重传\cite{voulgarisThroughputAnalysisWireless2006}。
+        退避时间在竞争窗口中随机选择，窗口长度则随碰撞次数以2的指数增长直至最大值。
+        尽管CSMA/CD可以在一定程度上避免竞争冲突，但仍然无法解决隐藏、暴露终端问题。
+    \item CSMA/CA：作为被IEEE802.11标准使用的接入方案，CSMA/CA在CSMA/CD的基础上引入帧间间隔（Inter-frame Space，IFS）监听、发送预约请求/确认（Request/Clear to Send，RTS/CTS）握手、确认（Acknowledgment Packet，ACK）回复等机制，以提高数据接入的可靠性\cite{koubaaComprehensiveSimulationStudy2006}。
+        经验证，CSMA/CA不仅可以有效降低碰撞产生的概率，而且能显著改善隐藏终端和暴露终端的问题。
+\end{enumerate}
+
+基于竞争的全向MAC方案在扩展至定向自组网时，通常直接引入定向信道就能完成定向协议的构建。
+例如使用ALOHA方案传输定向数据包，得到DSA协议\cite{wardHighThroughputSlotted1993}；以及在CSMA协议的全向RTS/CTS（Omnidirectional RTS/CTS，ORTS/OCTS）之后插入定向RTS/CTS（Directional RTS/CTS，DRTS/DCTS），得到DMAC协议\cite{koMediumAccessControl2000}。
+然而，现有的竞争式定向MAC协议大都无法支持仅使用定向天线的自组网，仍然需要借助全向天线进行广播预约和信道监听。
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.7\paperwidth]{./ch2_theory/img_DMAC.pdf}
+    \caption{DMAC协议数据接入过程示意图}
+    \label{ch2Theory_fig_DMAC}
+\end{figure}
+
+以DMAC协议为例，\autoref{ch2Theory_fig_DMAC}展示了其数据传输的具体过程。
+发送节点在发送数据之前，首先需要监听一个分布式帧间间隔（Distributed IFS，DIFS）信道空闲，若此次传输是连续发送或重传，则还需要进行随机退避。
+而后收发节点之间进行ORTS/OCTS握手预约，预约短帧的发送之间需要相隔短帧间间隔（Short IFS，SIFS）；其他节点若收到ORTS/OCTS，需要从帧中字段获取数据传输的后续持续时间，并设置网络分配向量（Network Allocation Vector，NAV），保持静默以免干扰此次传输。
+全向握手完成后，收发节点之间进行DRTS/DCTS预约，确保二者的定向天线波束方向已对准。
+定向握手完成后，发送节点传输数据包DATA，接收节点在收到正确的DATA并等待一个SIFS后回复ACK。
+至此一次完整的数据传输结束，收发节点回到空闲状态，其他节点也会在监听一个DIFS后重新回到退避状态。
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{智能化定向自组网MAC协议}
+\end{itemize}
+
+MAC协议的智能化改进同样分为以划分式或竞争式作为基准方案的两大类，其中前者如文献\parencite{alfouzanCollisionFreeGraphColoring2019}中提出的GC-MAC协议。
+为了避免广播信道和复杂的预约握手，GC-MAC将TDMA与图论结合，在给定网络拓扑下通过边着色算法对链路进行分组，从而分配全网的链路时隙，而无需每个时帧都进行预约，其技术原理将在\autoref{ch3_sec3}中具体阐述。
+虽然GC-MAC可以在降低时隙预约的同时实现无冲突的时分-空分数据接入，但其调度策略仅使用网络拓扑而未考虑业务流量，因此对任务驱动场景的适应性较差。
+
+基于竞争的定向MAC协议优化则通常会引入机器学习等算法，例如MDMAC协议使用马尔可夫决策模型来改善节点间的随机争用过程\cite{singhDistributedCoordinationDeaf2010}。
+其对时帧中的每个时隙定义链路状态，节点需要维护每个时隙中每条邻居链路的状态，包括空闲、发送、接收、阻塞、不可用等。
+节点在本地记忆过去一段时间内的各链路的流量感知和数据收发情况，并据此修改时隙的链路状态，其MDP状态转移过程如\autoref{ch2Theory_fig_MDMAC}所示。
+尽管MDMAC协议确实实现了无需显式分配的类TDM调度，但其仍然需要节点支持全向的信道监听。
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.35\paperwidth]{./ch2_theory/img_MDMAC.pdf}
+    \caption{MDMAC协议状态转移图}
+    \label{ch2Theory_fig_MDMAC}
+\end{figure}
+
+AL-DMAC协议在则使用强化学习来决定在某一时隙中的收发状态选择\cite{tiwariAdaptiveLearningBased2017}，其优化目标是两个决策概率$P_{\rm recv}(k)$和$P_{\rm trans}(k)$，
+分别代表节点在时帧中第$k$个时隙选择接收（监听）或发送（传输）的相对概率，当前者大于后者时节点选择接收，否则选择发送。
+每一个时帧结束后，节点统计该时帧中接收和发送成功的时隙占比，作为对实时收发概率的采样$P_{\rm recv}^{\rm s}(k)$和$P_{\rm trans}^{\rm s}(k)$，并用其更新决策概率。
+优化策略的核心原理如\autoref{ch2Theory_eq_ALDMAC}所示，其中学习率$\alpha$代表了最新采样值所占更新的权重，同时以$(1-\alpha)$的系数平滑过去所有时帧中累积的经验。
+然而，AL-DMAC同样忽视了链路流量分布对接入决策的影响。
+\begin{equation}
+    \label{ch2Theory_eq_ALDMAC}
+    \left\{
+    \begin{aligned}
+        P_{\rm recv}(k) & \leftarrow \alpha P_{\rm recv}^{\rm s}(k) + (1-\alpha)P_{\rm recv}(k) , \\
+        P_{\rm trans}(k) & \leftarrow \alpha P_{\rm trans}^{\rm s}(k) + (1-\alpha)P_{\rm trans}(k) . \\
+    \end{aligned}
+    \right.
+\end{equation}
+
+% 综上所述，现有的定向自组网MAC协议，不论是由全向协议扩展得到的定向化方案，还是结合智能化算法的改进策略，都无法充分利用自组网的流量信息来优化网络资源配置，在动态业务流量的任务驱动场景中仍存在很大的提升空间。

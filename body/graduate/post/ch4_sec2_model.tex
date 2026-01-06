@@ -1,0 +1,104 @@
+\subsection{自组网多跳转发模型}
+\label{ch4_sec2_sub1}
+
+本章所面向的研究场景与\autoref{ch3_sec2}中所描述的分布式网络结构相仿，同样为包含$N$个节点的定向自组网，可以建模为拓扑图$G=(V,E)$，其中$V$表示由所有$N$个节点构成的集合，而$E$则表示一跳邻居间链路构成的集合。
+一个典型的分布式网络拓扑如\autoref{ch4Route_fig_scene}所示，其中互为天线传输范围内一跳邻居的节点之间可以直接进行数据通信，而远端节点之间的数据传输则依赖于中继节点的多跳转发。
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.25\paperwidth]{./ch4_route/img_scene.pdf}
+    \caption{定向自组网多跳传输拓扑示意图}
+    \label{ch4Route_fig_scene}
+\end{figure}
+
+因此，分布式节点需要在本地维护一个路由表，通过数据包中目的地址查找下一跳转发节点的地址，以及转发链路上的剩余跳数。
+在定向自组网中，路由表还需要提供进行数据发送的天线方向或者波束扇区号，如\autoref{ch4Route_tab_route}所示，展示了\autoref{ch4Route_fig_scene}中节点$i$的部分路由查找表。
+而路由协议要解决的问题便是在网络的所有拓扑链路中（如\autoref{ch4Route_fig_scene}中的灰色虚线），规划任意两个节点$i$和$j$之间的转发路径（\autoref{ch4Route_fig_scene}中的黑色双向箭头），并最小化该路径上数据通信的延迟。
+
+\begin{table}[htb]
+    \centering
+    \caption{定向路由转发查找表示例}
+    \label{ch4Route_tab_route}
+    \begin{tabular}{|>{\songti \zihao{5}}c|>{\songti \zihao{5}}c|>{\songti \zihao{5}}c|>{\songti \zihao{5}}c|}
+        \hline
+        \textbf{目的节点} & \textbf{下一跳节点} & \textbf{扇区号} & \textbf{跳数} \\
+        \hline
+        $k$ & $k$ & $beam_1$ & 1 \\
+        \hline
+        $i+1$ & $i+1$ & $beam_2$ & 1 \\
+        \hline
+        $i+2$ & $i+1$ & $beam_2$ & 2 \\
+        \hline
+        $\cdots$ & $\cdots$ & $\cdots$ & $\cdots$ \\
+        \hline
+        $j$ & $i+1$ & $beam_2$ & 4 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+一跳邻居之间的通信延迟，例如\autoref{ch4Route_fig_scene}中的节点$i$和$i+1$间的延迟$\tau(i,i+1)$，通常可以被建模为由传播时延、传输时延、处理时延以及排队时延四个部分组成\cite{kuroseComputerNetworkingTop2021}：
+\begin{equation}
+    \label{ch4Route_eq_delay1}
+    \tau(i,i+1) = \tau_{\rm prop}(i,i+1) + \tau_{\rm tran}(i,i+1) + \tau_{\rm proc}(i,i+1) + \tau_{\rm queu}(i,i+1)
+    ,
+\end{equation}
+其中，$\tau_{\rm prop}$、$\tau_{\rm tran}$、$\tau_{\rm proc}$和$\tau_{\rm queu}$分别表示传播（propagation）、传输（transmission）、处理（processing）和排队（queuing）时延，其各自代表的实际物理意义为：
+\begin{enumerate}
+    \item 传播时延：$\tau_{\rm prop}(i,i+1)$表示节点$i$的发信机所发出的电磁波信号在物理空间中传播到节点$i+1$的收信机所需要的时间，在数值上等于二者的空间距离除以光速；
+    传播时延受到空间介质和多径干扰的影响，但是在本文所研究的场景尺度中，认为节点$i$通信范围内的$\tau_{\rm prop}(i)$均相等且可以忽略不计。
+    \item 传输时延：$\tau_{\rm tran}(i,i+1)$表示节点$i$将数据从本地推送向连接节点$j$无线链路信道所需要的时间，在数值上等于数据包的大小除以数据传输速率；
+    对于配备相同硬件设备和协议栈的自组网而言，可以认为对于网内任意节点$\tau_{\rm tran}$均相等。
+    \item 处理时延：$\tau_{\rm proc}(i,i+1)$表示节点$i$在发送指向邻居$i+1$的数据包前进行准备工作的时间，包括上层协议处理、MAC层组帧、物理层编码调制等；
+    同样对于使用相同硬件设备和协议栈的节点，可以认为$\tau_{\rm proc}$近似相等。
+    \item 排队时延：$\tau_{\rm queu}(i,i+1)$表示节点$i$处理完指向$i+1$的数据包到可以正式推送数据进无线信道的等待时间，信道繁忙、随机退避、队列缓存等因素都会影响等待时间的长短；
+    $\tau_{\rm queu}$在很大程度上受到网络中流量拥塞情况的影响，且其取值对于任意链路$(i,i+1)$均不确定。
+\end{enumerate}
+
+对于多跳转发的端到端时延，例如\autoref{ch4Route_fig_scene}中节点$i$到$j$的路径，不妨令转发链路上的节点依次为$\{i,i+1,i+2,\cdots,j\}$，那么其多跳延迟可以表示为：
+\begin{equation}
+    \label{ch4Route_eq_delay2}
+    \begin{aligned}
+        \tau(i,j) & = \sum_{k = i}^{j-1} \tau(i,i+1) \\
+        & = \sum_{k = i}^{j-1} \tau_{\rm prop}(i) +(j-i)\tau_{\rm tran} + (j-i)\tau_{\rm proc} + \sum_{k = i}^{j-1} \tau_{\rm queu}(i,i+1) \\
+        & \approx \delta + (j-i)(\tau_{\rm tran} + \tau_{\rm proc}) + \tau_{\rm queu}(i,j) , \\
+    \end{aligned}
+\end{equation}
+其中，由于$\tau_{\rm prop}$相较于其他时延项在数值上可以忽略，因此用一个极小的常量$\delta$来表示多跳传播时延之和；
+而$\tau_{\rm tran}$和$\tau_{\rm proc}$对于任意节点、任意链路都近似相等，因此多跳传输和处理时延可以直接用单跳时延乘上跳数$(j-i)$来计算；
+最后，排队时延取决于网络拥塞状况，因此难以直接进行化简，仍表示为求和项的形式。
+
+
+\subsection{定向自组网路由问题描述}
+\label{ch4_sec2_sub2}
+
+上一节中所介绍的端到端时延模型$\tau$，仅计算了节点具备可靠路由表的条件下，数据在通信链路上进行多跳传输的延迟。
+但是对于拓扑复杂且无中心节点的分布式网络，路由表的建立和维护本身就需要开销，尤其在定向自组网中，其对通信延迟的影响更是不可忽略。
+因此，端到端时延$\mathcal{T}(i,j)$的计算需要在\autoref{ch4Route_eq_delay2}的基础上增加路由算法的时间开销，进而表示为通信延迟与路由延时之和的形式：
+\begin{equation}
+    \label{ch4Route_eq_delay3}
+    \begin{aligned}
+        \mathcal{T}(i,j) & = \tau(i,j) + \tau_{\rm route}(i,j) \\
+        & = \tau(i,j) + (j-i)\tau_{\rm flood} + \frac{\tau_{\rm maint}(i,j)}{T_{\rm maint}} . \\
+    \end{aligned}
+\end{equation}
+
+路由延时$\tau_{\rm route}$一般可分为两项：路由泛洪时延$\tau_{\rm flood}$和路由维护时延$\tau_{\rm maint}$。
+前者是发起网络泛洪建立转发链路的开销，常见于按需驱动的路由协议中，其值为单跳泛洪乘上跳数$(j-i)$；后者为周期性广播路由信息并重新计算路由表的开销，常见于表驱动路由中，由路由维护周期$T_{maint}$内发送的所有数据包均摊开销。
+特别地，在定向网络中由于窄波束天线的盲效应，任何广播和泛洪操作相较于全向天线都会有额外的开销，若使用直接扫描策略则复杂度因子为$O\left( \theta^2_{\rm main} \right)$。
+
+结合上述对多跳自组网场景的建模以及对端到端时延的描述，本文将路由协议设计的最终优化目标概括为，路由计算的结果可以最小化网络中任意两个节点$i$和$j$之间的通信延迟$\mathcal{T}(i,j)$：
+\begin{equation}
+    \label{ch4Route_eq_delay4}
+    \mathcal{T}(i,j) = \big[\delta\big]_{1)} + \big[(j-i)(\tau_{\rm tran} + \tau_{\rm proc})\big]_{2)} + \left[\sum_{k = i}^{j-1} \tau_{\rm queu}(i,i+1)\right]_{3)} + \big[\tau_{\rm route}(i,j)\big]_{4)}
+    ,
+\end{equation}
+其中，时延$\mathcal{T}$可以拆分为4项分别讨论：
+\begin{enumerate}
+    \item 第1项为总传播时延，视作无需特别考虑的常量且可以忽略不计，当然也可以通过降低转发路径的总空间距离之和进行优化。
+    \item 第2项为总传输和处理时延，可以表示为一个常数时延与转发跳数之积，因此路由协议的一个优化目标就是使各转发链路的长度尽可能短。
+    \item 第3项为总排队时延，取决于网络的拥塞程度，因此路由协议还需要承担一部分流量控制和拥塞管理的功能。
+    \item 第4项为路由计算和维护本身所消耗的时间，这就要求路由算法能在提供合适的路径规划结果的同时，占用尽量少的资源开销。
+\end{enumerate}
+
+然而，传统的路由协议通常只倾向于优化第2项时延，即计算路由时仅使用了拓扑连通性和转发跳数的约束，而忽视了流量控制和拥塞避免，同时也没有充分考虑定向自组网中的路由计算开销。
+为此，本文尝试将拓扑、时延、流量、拥塞等多维信息纳入链路度量，提出一种适用于定向自组网、由流量驱动的智能化路由方案，节点通过GAIL预训练的DQN模型进行路由决策，在实现拥塞避免的同时降低路由计算开销。

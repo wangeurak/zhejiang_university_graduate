@@ -1,0 +1,379 @@
+\cleardoublepage
+\chapter{外文翻译}
+
+\mytranslationmajornumbering
+
+\vspace{1cm}
+\textbf{原文出处：}
+BAHBAHANI M S, ALSUSA E. A Directional Clustering Protocol for Millimeter Wave Vehicular Ad hoc Networks[C]//2020 IEEE 91st Vehicular Technology Conference (VTC2020-Spring). Antwerp, Belgium: IEEE, 2020: 1-6.
+
+\vspace{1cm}
+
+\begin{center}
+    \bfseries \zihao{3} 一种用于车载毫米波自组织网络的定向聚类协议
+\end{center}
+
+\begin{center}
+    Mohammed S. Bahbahani$^{\dag}$ and Emad Alsusa$^{\ddag}$
+
+    $^{\dag}$Electronics Engineering Technology Department, PAAET, Kuwait
+
+    $^{\ddag}$School of Electrical and Electronic Engineering, University of Manchester, Manchester, UK
+\end{center}
+
+\noindent\textbf{摘要：}
+在本文中，我们提出了一种将毫米波（Millimeter Wave, mmWave）通信集成到目前流行的直接短程通信（Direct Short-range Communication, DSRC）标准中的新技术，以实现超可靠、低延迟和高数据速率通信（Ultra-reliable, Low-latency, and High Data Rate Communication, URLLHDC）。
+具体而言，车辆配备前后各一个定向毫米波天线以及一个 DSRC 全向天线。
+在此基础上，我们设计了一种基于多跳 mmWave 链路对同车道车辆进行分组的聚类协议。
+为了最大限度地减少碰撞和延迟，只有簇中的第一辆和最后一辆车辆才会启用 DSRC 通道，作为其余非活跃 DSRC 簇成员的网关。
+并使用真实的 VANET 模拟器，即 VEINS 和 SUMO，对所提出的方案进行评估。结果表明，该方案可以在不同的道路密度下实现 URLLDHC，并且开销可以忽略不计。
+
+\noindent\textbf{关键词：}
+车载自组织网络，毫米波，聚类，定向天线，直接短程通信，路由协议。
+
+
+\newpage
+\section{引言}
+\label{SecIntro}
+
+未来的智能交通系统（Intelligent Transport Systems, ITS）有望提高道路安全、效率和碳足迹，同时为乘客提供超快速的互联网连接\cite{hartensteinTutorialSurveyVehicular2008}。
+配备多个传感器、收发器和天线的车辆将以多跳方式与周围车辆和路侧单元（Road-side Units, RSU）进行无线通信，形成车载自组织网络（Vehicular Ad-hoc Network, VANET）\cite{toorVehicleAdHoc2008}。
+虽然车辆安全应用需要超可靠和超低延迟通信（Ultra-reliable and Ultra-low Latency Communication, URLLC），但视频流等信息娱乐应用需要超高数据速率链路。
+然而，由于车载网络的高度密集和动态拓扑，同时实现 URLLC 和超高数据速率（URLLHDC）是困难的。
+例如，DSRC 仅对在一跳距离内进行短途安全消息的广播有效\cite{wuVehicularCommunicationsUsing2013}。
+相比之下，4G-LTE 蜂窝网络提供高数据速率，但无法保证及时性和可靠性，尤其是在高密度场景中\cite{bazziBeaconingConnectedVehicles2016,xuDSRC4GLTEConnected2017}。
+因此，为了实现 URLLHDC，最近开始考虑结合无线技术组合的异构 VANET（Heterogeneous VANETs, HetVANETs）\cite{zhengHeterogeneousVehicularNetworking2015}。
+\parencite{wangCellularV2XCommunications2018}中的作者研究了蜂窝和 VANET 用户之间的无许可频谱共享问题，其中\parencite{zhengHeterogeneousVehicularNetworking2015}提出了异构链路层，以统一不同网络之间的资源管理。
+最近，毫米波通信被认为可以支持 VANET 信息娱乐应用程序所要求的超高数据速率\cite{choiMillimeterWaveVehicularCommunication2016}。
+此外，将毫米波与现有的车载雷达系统集成，可以实现同步通信和检测\cite{kumariIEEE80211adBased2018}。
+另一方面，由于受到移动物体的限制，在使用定向天线和波束对准技术的视线（Line-of-sight, LOS）通道时，毫米波信号会遭受高路径损耗的衰减\cite{choiMillimeterWaveVehicularCommunication2016,yuCoverageAnalysisMillimeter2017}。
+因此，为毫米波信道开发了新的协议、设计和传播模型，以促进它们在未来的 VANET 中使用\cite{vaMillimeterWaveVehicular2016}。
+在\parencite{coll-peralesSub6GHzAssistedMAC2019}中，使用 Sub-6 GHz 信道卸载毫米波控制信号，从而减少开销。
+参考文献\parencite{tassiModelingDesignMillimeterWave2017}开发了一个理论模型，用于分析 VANET 中毫米波部署的 SINR 和中断概率。
+在\parencite{wuLowLatencyContentDissemination2019}中，提出了一种分布式算法，以最大限度地减少启用毫米波的 VANET 中的内容传播延迟，其中低频全向通信被用作控制信道。
+\parencite{kimExperimentalDemonstrationMmWave2019}的作者在采用毫米波 IEEE 802.11ad 模块的车载网络上进行了实验。
+据观察，高速会导致更多的间歇性连接断开，而成排行驶（在同一车道上）的车辆连接更稳定，且对相邻车道上的车辆造成的干扰可以忽略不计。
+
+\par 同时，聚类被提出以提高车辆网络效率，即一组邻居车辆选择一辆车辆作为通往其他类和 RSU 的网关\cite{cooperComparativeSurveyVANET2017}。
+通过聚类，可以在最小化数据包冲突的同时执行可扩展和可靠的路由。
+此外，聚类可以在传播大量应用数据的同时缓解广播风暴问题。
+此外，在簇头执行的数据聚合可以显著减少拥塞，从而最大限度地降低延迟\cite{dietzelInNetworkAggregationVehicular2014}。
+为此，提出了不同的 VANET 聚类算法，每种算法都是针对特定的场景、应用程序和启用的技术所设计的\cite{cooperComparativeSurveyVANET2017}。
+特别地，针对毫米波支持的 VANET 聚类方案最近得到了研究。
+\parencite{wuLowLatencyContentDissemination2019}中设计了一个基于模糊逻辑的算法，以选择使用 Sub-6 GHZ 信道获得应用数据的簇头，并通过毫米波信道与簇成员共享这些数据。
+Maslekar 等人在\parencite{maslekarModifiedCDRIVEClustering2011}中提出了一种稳定的定向聚类算法，扩展了 C-DRIVE 协议。尽管已经有了这些工作，毫米波仍然带来了一些设计挑战，需要新的协议设计。
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.7\paperwidth]{translation/trans_fig1.pdf}
+    \caption{网络模型}
+    \label{TransFig01}
+\end{figure}
+
+为了在车载网络中实现 URLLHDC，我们提出了一种新的网络结构和聚类协议，以充分利用毫米波信道的增益，同时克服其缺点。
+具体而言，每辆车分别配备一个前、后毫米波定向天线，分别对准其前、后两辆车的后、前天线，从而形成一个车道簇（Lane Cluster, LC），如\autoref{TransFig01}所示。
+然后数据以多跳的方式交换，直到到达簇的末端，末端使用全向连接（例如 DSRC 或 LTE）将聚合的数据转发到附近的簇和 RSU。
+该策略的目的是最大限度地减少活跃 DSRC/LTE 用户的密度，同时创建稳定且超快速的簇内连接以支持车载信息娱乐应用。
+利用事件驱动模拟，设计并展示了一种高效的簇形成、簇维护和数据转发协议，在实现高吞吐量的同时保持 DSRC 低延迟性能。
+据我们所知，所提出的车辆网络结构和车道聚类协议是独一无二的。我们的贡献可以总结如下：
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item 我们提出了一种新的毫米波车载网络设计，该设计在车道内的连续车辆之间创建无碰撞链路，以最大程度地减少由于毫米波信号被车身阻挡而导致的延迟。
+    \item 我们为所提出的支持 URLLHDC 的方案设计了一个快速收敛的聚类协议。
+    \item 我们提出了不同的数据转发机制，利用协议特性来支持未来的 VANET 应用。
+\end{itemize}
+
+本文的其余部分安排如下。
+\autoref{SecModel}详细说明了以下各节中使用的模型和假设。
+\autoref{SecProto}讨论了所提出的聚类方案，并在\autoref{SecSim}中评估其性能。
+\autoref{SecDiscuss}强调了提出的方案的主要挑战。
+最后，\autoref{SecConclu}提出了结论意见和今后的工作。
+
+
+
+\newpage
+\section{系统模型和假设}
+\label{SecModel}
+
+我们考虑一个长度为$M$（米）、包含$L$条车道的单行道。
+该路段的每辆车辆都有一个与 DSRC 网络接口卡（DSRC Network Interface Card, dNIC）相连的全向天线，实现 IEEE 802.11p 协议。
+此外，车辆有两个工作在毫米波频率的定向天线；一个位于前保险杠中，另一个位于后保险杠中。
+每个定向天线都连接到一个实现毫米波标准的 NIC，例如 IEEE 802.11ad\cite{IEEEStandardInformation2012}。
+依次，dNIC、前部 NIC（Front NIC, fNIC）和后部 NIC（Rear NIC, rNIC）通过高速电缆连接到实现所提出的聚类协议的路由器。
+在路由器和车内任何 NIC 之间转发消息的延迟是$\tau_p \ {\rm ms}$。
+假设 fNIC 的天线波束与前车 rNIC 的天线波束完全对齐，反之亦然。对于毫米波和 DSRC 信道，均假定为自由空间模型，路径损耗指数分别为2和4。
+通过利用车辆的前后雷达/接近传感器（fSensor 和 rSensor），可以动态调整传输功率和波束宽度，以最小化对相邻车道以及相邻前（后）车以外车辆的干扰，如\autoref{TransFig01}下半部分所示。
+但是最大毫米波范围被限制为$\rho_{mmW} \ {\rm m}$，而 DSRC 全向天线的覆盖区域是一个半径为$\rho_{omni} \ {\rm m}$的圆盘。
+
+
+
+\newpage
+\section{提出的聚类协议}
+\label{SecProto}
+
+\subsection{协议描述}
+\label{SubsecDes}
+
+传统的 VANET 聚类协议不同，所提出的方案将聚类限制为在同一车道上行驶且车间距离不超过$\rho_{mmW}$的车辆。
+因此，我们将车道簇（LC）定义为一排车辆，由一辆簇头（Cluster Head, CH）车辆引导，随后是若干簇成员（Cluster Member, CM）车辆，最后以一辆簇尾（Cluster Tail, CT）车辆结束。
+LC 的大小可以从单车辆到允许的最大簇大小$C^{max}$不等，其最优值将在\autoref{SubsecOpt}中讨论。
+LC 中的车辆使用其 fNIC 和 rNIC 接口以多跳方式交换控制和数据消息，以便车辆的 fNIC 与前方车辆的 rNIC 通信，反之亦然。
+fNIC（rNIC）接收到的数据包通过高速电缆由网络路由器从前保险杠传输至后保险杠，从而转发至同一车辆的 rNIC（fNIC）。
+最初，车辆作为 CHT 启动簇形成，在簇中充当 CH 和 CT。
+当另一辆车从后面（前面）接近 CHT 时，CHT 变为 CH（CT）。
+只有 CHT、CH 和 CT 可以使用 dNIC 发送和接收数据，而 CM 只能使 dNIC 处于接收模式，以减少 DSRC 发送节点的密度。
+在解释簇的形成过程之前，我们首先讨论所提出的设计背后的基本原理，如下所示。
+
+
+\subsection{所提出方案的优势}
+\label{SubsecAdv}
+
+本文提出的车道聚类解决方案结合了定向传输和全向传输的优势，总结如下：
+\begin{enumerate}
+    \item 在物理层，毫米波链路为 LC 成员之间提供 Gbps 数据速率的链路，且当车辆行驶在同一车道时，相较于在不同车道维持相同速度行驶的车辆，具有最小的波束对齐开销和断连概率。
+        由于毫米波需要 LOS，车身会阻止指向 rNIC 的信号干扰 fNIC 的接收，这解释了天线为什么要放置在前后保险杠上。
+    \item 鉴于上述情况，毫米波信道的碰撞区域将仅包括两辆连续车辆的 fNIC 和 rNIC。
+        如果使用竞争MAC协议，则退避延迟将有界，而与网络密度无关。
+        否则，可以为每个方向分别分配转发信道和保留通道，以保证信道的即时可用性。
+        因此，每一跳的延迟将保持在$\tau_{hop} = \tau_c + 2\tau_p$，其中$\tau_c$为数据包的传输持续时间。
+    \item 在碰撞区域相分离的情况下，车辆可以同时在其 fNIC 和 rNIC 上接收消息，或者在接收后（前）车消息的同时向前（后）车发送消息，从而使用更简单的收发器实现全双工通信。
+    \item 正如稍后将解释的，由于一次只有两个 NIC 处于活跃状态，在一个 NIC 上接收到的数据包必须从另一个 NIC 转发，从而最小化路由学习算法的延迟和开销。
+    \item 许多带宽密集型的车载应用可以从所提出的设计中受益。
+        例如，将 CH 前置摄像头的实时视频流传送给在同一车道上近距离行驶的车辆，可以为驾驶员提供更好的车道前方道路能见度。
+        通过可靠且高速的簇内信道，可以实现高质量的视频流体验。
+    \item 所提出的方案与 DSRC 系统直接兼容，因为未实施本方案的车辆将被视为 CHT 车辆。
+    \item 本方案创建了冗余路由以提高网络可靠性，这将在\autoref{SubsecPkt}中解释。
+\end{enumerate}
+
+
+\subsection{簇设置}
+\label{SubsecSetup}
+
+CH、CT 和 CHT 类型的车辆以$\delta_{inv} \ {\rm ms}$的间隔从其 rNIC 发送 INVITE 消息，或者当 rSenser 检测到有车辆接近，且加入的簇未满时发送。
+INVITE 消息包含发送车辆的 ID 及其当前簇表，该表是从 CH 到 CT 排序的车辆 ID 列表。
+当一个簇的 CHT/CH 在其 fNIC 接收到来自前方簇 CHT/CT 的 rNIC 的 INVITE 消息时，仅当新的簇大小低于$C^{max}$时，两个簇才会合并。
+通过接受邀请，CHT（CH）将接收到的簇表附加到其簇表的前面，然后立即转换为 CT（CM）。
+新的 CT（CM）将立即通过其 fNIC（fNIC 和 rNIC）回复簇 UPDATE 消息，将其更新后的表包含在消息中。
+作为响应，邀请 CHT（CT）将 UPDATE 消息中的簇表的新条目追加到它自己簇表的末尾，然后换切换为 CH（CM）。
+总簇群设置过程的有限状态机图如\autoref{TransFig02}所示。
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.7\paperwidth]{translation/trans_fig2.pdf}
+    \caption{簇设置过程}
+    \label{TransFig02}
+\end{figure}
+
+
+\subsection{簇维护}
+\label{SubsecMaint}
+
+加入簇后，车辆以间隔$\delta_{upt} \ {\rm ms}$定期发送簇 UPDATE 消息，其中 CM 从 fNIC 和 rNIC 发送，CH 仅从 rNIC 发送，而 CT 仅从 fNIC 发送。
+在收到来自前（后）车辆的 UPDATE 消息后，车辆将其簇表中前（后）车辆 ID 之前（后）的所有条目替换为 UPDATE 消息中的条目，然后立即向相邻的邻居发送 UPDATE。
+因此，对簇拓扑的任何更改都将通过 UPDATE 消息传播到 CH 和 CT。
+协议将响应簇的变化，如车辆切换车道或者车间距离超过$\rho_{mmW}$。
+这些事件可能由车辆雷达或者在超时时间$\delta_{time}$后仍未接收到 UPDATE 而触发。
+因此，fNIC 或 rNIC 在预计的时间内未收到更新消息可能会使车辆相应地转换为 CH、CT 或 CHT。
+由于协议期望 fNIC（rNIC）接收到的消息必须是从前（后）车的 rNIC（fNIC）传输的，因此协议将通过对簇表进行不一致检测，来检测由于反射而错误到达的来自其他车辆 UPDATE 消息，这将会导致车辆被重置为 CHT。
+
+
+\subsection{簇内包转发和聚合}
+\label{SubsecPkt}
+
+应用层产生的数据包由为每个应用类别所提出的路由协议处理，如下所示：
+\begin{enumerate}
+    % \setlength{\itemsep}{0pt}
+    % \setlength{\parsep}{0pt}
+    % \setlength{\parskip}{0pt}
+    \item \label{TransEn1}
+        DSRC 安全信标：在此，我们提出了两种 DSRC 基本安全消息（Basic Safety Message, BSM）转发方案。
+        在单向方案中，CH最初以$\delta_{beacon} \ {\rm ms}$间隔产生 BSM，然后通过 rNIC 转发到下一个 CM。
+        每个 CM 在 fNIC 收到 BSM 后，将自己的位置和速度信息附加到数据包中，再通过 rNIC 转发到下一个 CM。
+        CT 可以选择聚合 BSM 中的数据，然后通过 dNIC 将其传输到其他簇和 RSU。该方案会导致$c \tau_{hop}$的延迟，其中$c$是簇大小。
+        在另一种可选的方案（双向）中，由簇中央的 CM 生成初始 BSM 并同时通过其 fNIC 和 rNIC 转发两个副本，分别传播到 CH 和 CT 后再广播 BSM。
+        在这种情况下，延迟将减少为 $c \tau_{hop}/2$，同时使 DSRC 流量加倍。
+        值得注意的是，BSM 广播将被网络中包括 CM 在内的所有车辆接收，因为其 dNIC 总是活跃在接收模式下。
+        因此，不需要对从其他簇接收的 BSM 进行簇内转发。
+    \item \label{TransEn2}
+        视频流应用：由于 DSRC 的容量瓶颈，只有 CH 可以从蜂窝网络获取公共视频流内容，再将数据包转发到与其直连的 CM，以节省蜂窝容量。
+        接着，CM将数据包分发到它的应用层，然后通过其 rNIC 向下一个 CM 转发副本，直到包在 CT 处终止。
+        为了获得可靠性传输，CM 可以通过其 fNIC 发送一个确认消息作为对接收数据包的回复。
+    \item \label{TransEn3}
+        单播消息和互联网数据：如果一个 CM 需要向另一个 CM 发送单播消息，那么它只是根据目的地在簇表中的位置是在 CM 之前还是之后，简单地从其 fNIC 或 rNIC 转发包。
+        在这个过程中，任何 CM 在一个 NIC 上接收到不指向自己的单播消息时，将通过另一个 NIC 转发。
+        但如果 CM 是预期的目的地，那么会将消息提升到应用协议，然后可以选择回应一条确认消息。
+        如果目的地不是簇成员，则将消息转发到 CH 或 CT（二者中最靠近的一个），如果需要提高可靠性（冗余），则将其转发到二者\footnote{簇间路由不在本研究范围内。但可以直接应用任何现有的 DSRC 路由协议。}。
+        最后，如果 CH（CT）在其 dNIC 接收到广播消息，并且目的地是簇成员，则将包转发至其 rNIC（fNIC）。
+\end{enumerate}
+
+
+\subsection{最优簇大小}
+\label{SubsecOpt}
+
+在高密度流量场景中，需要最大的簇大小来最小化簇内延迟。
+而为了确保簇内的连通性，簇的大小及长度不应超过 dNIC 的范围$\rho_{omni}$。
+此外，簇越长，由于车辆变道或车辆间距超过$\rho_{mmW}$，将导致簇越脆弱。
+另一方面，考虑到相关开销，太短的簇将无法利用毫米波信道的增益。
+影响最优簇大小的其他参数与应用需求相关，例如延迟和吞吐量，将在接下来进行评估。
+
+
+
+\newpage
+\section{仿真}
+\label{SecSim}
+
+为了评估提出的簇协议，我们使用 VEINS\cite{sommerBidirectionallyCoupledNetwork2011}来仿真协议栈，并使用SUMO\cite{krajzewiczRecentDevelopmentApplications2012}生成网络流量场景。
+通过包含 fNIC 和 rNIC 对 VEINS 中的车模块进行扩展。
+由于 VEINS 中缺少毫米波支持，fNIC 和 rNIC 使用 IEEE 802.11p NIC，其定向天线模式和参数如\autoref{TransTab01}\footnote{未在表中列出的参数均设置为 VEINS 中的默认值。}所示。
+由于仿真器中没有能直接获取车辆位置以动态调整发射功率的方法，因此假设车辆静止于静态场景中，且毫米波传输范围固定在$15 \ {\rm m}$\cite{kimExperimentalDemonstrationMmWave2019}。
+这不会使结果无意义，因为协议考虑的是队列内车辆之间的相对速度几乎为零的场景。
+
+\begin{table}[!htbp]
+    \centering
+    \caption{仿真参数}
+    \label{TransTab01}
+    \begin{tabular}{|>{\songti \zihao{5}}c|>{\songti \zihao{5}}c|}
+        \hline
+        $\rho_{mmW} = 15 \ {\rm m}$  &  毫米波最大范围  \\
+        \hline
+        $\rho_{omni} = 300 \ {\rm m}$  &  DSRC 最大范围  \\
+        \hline
+        $\tau_{p} = 0.5 \ {\rm ms}$  &  每一跳时延  \\
+        \hline
+        $\delta_{time} = 100 \ {\rm ms}$  &  RESRT 间隔  \\
+        \hline
+        $\delta_{upd} = 20 \ {\rm ms}$  &  UPDATE 间隔  \\
+        \hline
+        $\delta_{inv} = 50 \ {\rm ms}$  &  INVITE 间隔  \\
+        \hline
+        $6 \ {\rm Mbps}$  &  DSRC 比特率  \\
+        \hline
+        $1 \ {\rm Gbps}$  &  毫米波比特率  \\
+        \hline
+        $10 \ {\rm s}$  &  仿真时间  \\
+        \hline
+        $M = 250$  &  街道长度  \\
+        \hline
+        $L = 4$  &  车道数  \\
+        \hline
+        $\{0,-100,-500,-100\} \ {\rm dBi}$  &  fNIC 天线模式样例  \\
+        \hline
+        $\{-500,-100,0,-100\} \ {\rm dBi}$  &  rNIC 天线模式样例  \\
+        \hline
+    \end{tabular}
+\end{table}
+
+首先，我们使用静态场景来评估簇形成的性能，在车辆以$10 \ {\rm m}$的固定间隔位于车道上的场景下初始化启动协议。
+通过改变队列中车辆的数量，可以得到收敛时间、开销和平均簇大小，如\autoref{TransFig03}所示。
+收敛时间是指从第一条 INVITE 消息被接收开始到最后一次更改任何车辆簇表的时间。
+继而根据收敛时间内交换的 UPDATE 消息数量来度量开销。
+当$C^{max}=5$时，收敛时间随着车辆数量的增加而缓慢增加，这是因为在簇合并之前聚类是沿着 LC 并行进行的。
+类似地，当队列规模超过$C^{max}$后聚类开销几乎随其线性增加，此时对于任何簇大小，每辆车仅发送大约3条消息。
+但是由于算法的分布式特性，实际形成的簇可能无法达到$C^{max}$的规模。
+例如，如果队列中间的一组车辆首先形成一个达到$C^{max}$大小的簇，那么两端的车辆就可能会形成更小的簇。
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.6\paperwidth]{translation/trans_fig3.pdf}
+    \caption{不同队列大小下的收敛时间、开销、平均簇大小，\boldmath$C^{max}=5$}
+    \label{TransFig03}
+\end{figure}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.65\paperwidth]{translation/trans_fig4.pdf}
+    \caption{车流密度分别为0.02和0.15车辆/\boldmath${\rm m}^2$时的场景}
+    \label{TransFig04}
+\end{figure}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.6\paperwidth]{translation/trans_fig5.pdf}
+    \caption{平均丢包率 vs. 最大簇大小 \boldmath$C^{max}$、车流密度}
+    \label{TransFig05}
+\end{figure}
+
+接下来，我们将所提出的方案集成到具有高车流密度和短信标间隔的 DSRC 安全信标应用场景，并量化其实现的性能提升，如\autoref{TransFig04}所示。
+\autoref{TransFig05}描述了两种车流密度和不同$C^{max}$取值下的平均丢包率（PDR），其中$C^{max}=1$表示不使用提出的聚类方案。
+对于$\delta=0.01 \ {\rm ms}$的预碰撞信标间隔，DSRC 无法在两种车流密度场景下维持可靠的信标传输。
+相反，启用$C^{max}=5$的聚类方案在低密度场景下可以消除丢包，但在高密度场景下需要更大的簇大小才能实现零 PDR。
+当然这是以增加最大延迟（场景中所有包和所有车辆记录的最差延迟，不包括簇形成延迟）为代价的，如\autoref{TransFig06}所示。
+然而，这些时延的取值仍然符合 URLLC 的要求。
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.6\paperwidth]{translation/trans_fig6.pdf}
+    \caption{最大延迟 vs. 最大簇大小 \boldmath$C^{max}$，车流密度为0.02车辆/\boldmath${\rm m}^2$}
+    \label{TransFig06}
+\end{figure}
+
+最后，我们研究了视频流应用的吞吐量，如\autoref{SubsecPkt}的\autoref{TransEn2}中所述，它是簇大小的函数。
+但是由于 VEINS 中没有 LTE 模块，我们假设 CH 已经通过蜂窝网络获得了视频流数据。
+我们设置 CH 以$0.2 \ {\rm ms}$的间隔产生大小为$500 \ {\rm B}$的数据包，从而达到$20 \ {\rm Mbps}$的吞吐量，并保持几乎为零的 PDR。
+由于存在多跳延迟，端到端延迟会随着队列规模的增加而增加，但仍保持在 URLLC 的约束范围内，如\autoref{TransFig07}所示。
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.6\paperwidth]{translation/trans_fig7.pdf}
+    \caption{吞吐量为 \boldmath$20 \ {\rm Mbps}$的视频流应用下，延迟 vs. 队列大小}
+    \label{TransFig07}
+\end{figure}
+
+
+
+\newpage
+\section{讨论}
+\label{SecDiscuss}
+
+所提出的方案可以在用于安全信标应用时实现 URLLC，同时能够为簇内成员之间提供超高的吞吐量。
+然而，DSRC 的低容量瓶颈对跨越不同簇间的极高数据速率提出了挑战。
+另外，蜂窝通信可以在 CH/CT 中用于数据速率密集型的应用。
+因此，所提出的方案在 HetVANETs 所需的桥接 DSRC 和蜂窝系统方面是有效的。
+
+尽管取得了上述成果，但所提出的解决方案在实用性方面仍存在一些问题和困难。
+首先，我们假设车辆沿着一条直线车道的中心行驶，但在现实中，街道可能是弯曲的，汽车也可能不会留在车道中间。
+可能的解决方案包括减少最大簇大小来抵消车道弯曲，以及调整波束宽度以覆盖接收车辆距离处车道的整个宽度，如\autoref{TransFig01}下半部分所示。
+又或者可以使用如\parencite{choiMillimeterWaveVehicularCommunication2016}中所述的波束跟踪。另一个问题是可能存在非常小的车辆，如摩托车，这将违反我们所做出的碰撞区域分离的假设。
+因此必须要制定干扰缓解方案。
+最后，在协议设计中还需要考虑双向通行的情况，即一个 fNIC 可能接近另一个 fNIC。
+综上所述，大致概括出了我们未来的研究方向。
+
+
+
+\newpage
+\section{结论}
+\label{SecConclu}
+
+本工作提出了一种将定向毫米波通信与全向网络（如 DSRC 或 LTE）集成的新设计，并对其进行了分析和评估。
+所提出的方案通过最小化碰撞和利用毫米波频谱的超宽带，在保持 DSRC 延迟和可靠性约束的同时，实现了更高的吞吐量。
+尽管取得了可喜的成果，但上文讨论的许多设计方面和实用性问题仍需要进一步的研究。
+尤其需要定量评估最优簇大小及其与不同参数之间的关系。
+最后，在未来的工作中，还必须对提出的毫米波网络拓扑进行实际实现，并进行信号测量，以验证所概述的假设。
+
+
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{section}{致谢}
+\section*{\centering{致谢}}
+
+我们要感谢 Kuwait Foundation for the Advancement of Sciences (KFAS) 的慷慨资助，以使我们能在 Research Capacity Building/Scientific Missions program 下的会议上发表这篇论文。
+
+
+
+\defbibheading{bibliography}[\bibname]{
+    \section*{\centering{#1}}
+    \markboth{#1}{#1}
+}
+\newpage
+\phantomsection
+\addcontentsline{toc}{section}{参考文献}
+\begingroup
+    \linespreadsingle{}
+    \hyphenpenalty=5000 %断词阈值， 值越大越不容易出现断词
+    \tolerance=500  %丑度， 10000为最大无溢出盒子， 参考the texbook 第6章
+    \hbadness=100   %如果丑度超过hbadness这一阀值， 那么就会发出警告
+    \printbibliography[title={参考文献}]
+\endgroup

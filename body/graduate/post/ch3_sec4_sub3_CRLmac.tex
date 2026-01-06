@@ -1,0 +1,86 @@
+基于上两个小节中的DQN算法框架和CRL改进策略，本节提出了适用于任务驱动定向自组网场景下的，持续强化学习辅助的流量自适应图着色MAC协议，简记为CRL-MAC（CRL-assisted MAC），其具体算法流程可见于\autoref{ch3Mac_alg_CRLMAC}。
+自组网首先完成节点的定向邻居发现、路由计算以及边着色算法等过程，而后节点初始化训练参数，并分布式地通过持续DQN算法学习调度策略，其中DQN框架模型如\autoref{ch3MAC_fig_DQN}所示。
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.45\paperwidth]{./ch3_mac/img_DQN.pdf}
+    \caption{DQN算法原理图}
+    \label{ch3MAC_fig_DQN}
+\end{figure}
+
+训练过程共包含$N_{\rm ep}$个episode，其中每个episode包含$T$个时间步，而对于CRL问题而言训练回合数几乎没有上限，即$N_{\rm ep}\rightarrow\infty$。
+如\autoref{ch3_sec4_sub1}中所阐述的，对于当前时间步$t$，每个智能体$i$观测上一时间步中的流量统计量来得到当前环境状态$s_t(i)$，作为节点$i$对链路流量分布的感知结果。
+而后智能体依据状态$s_t(i)$，根据$\epsilon$-贪婪策略和回退平均动作机制，选择能最大化验证网络$Q$值函数的动作$a_t(i)$：
+\begin{equation}
+    \label{ch3MAC_eq_action}
+    a_t = 
+    \left\{
+    \begin{aligned}
+        & [1,2,3,\cdots,C,\cdots] & {\rm if} \ |mem| < mem\_thd \\
+        & {\rm random} \ a\in\mathcal{A} & {\rm else \ if \ probability} \ \epsilon \\
+        & \mathop{\arg\max}_{a\in\mathcal{A}} \ Q\left( s_t,a;\theta \right) & {\rm else \ probability} \ 1-\epsilon \\
+    \end{aligned}
+    \right.
+    ,
+\end{equation}
+其中平均动作定义为，在$L$个竞争时隙中，按照$\{1,2,\cdots,C\}$的颜色顺序周期性地分配邻居链路，对于无法整除的剩余$L \ \% \ C$个时隙则随机选择链路。
+在时间步的$t$的所有时帧中，智能体$i$都采用动作$a_t(i)$将竞争阶段中的时隙分配给对应颜色的邻居链路。
+在数据接入过程中，节点观测环境转移后的新状态$s'_t(i)$，作为下一时间步的输入状态$s_{t+1}(i)$，并统计时延、丢包率、信道占用等相关通信指标，根据\autoref{ch3MAC_eq_reward}计算奖励值$r_t(i)$。
+
+\begin{algorithm}[t]
+    \songti \zihao{5}
+    \floatname{algorithm}{算法}
+    \caption{基于持续DQN的流量自适应图着色定向自组网MAC策略}
+    \label{ch3Mac_alg_CRLMAC}
+    \begin{algorithmic}[1]
+        \STATE 完成邻居发现、路由规划和边着色计算
+        \STATE 对于每个智能体$i$，分布式地执行以下步骤
+        \STATE 初始化验证Q网络和目标Q网络的参数：$\theta \leftarrow \bm{0}$, $\theta' \leftarrow \theta$
+        \STATE 初始化其他DQN训练参数：$\epsilon \leftarrow \epsilon_{\max}$, \ $\alpha \leftarrow \alpha_{\max}$, \ $mem \leftarrow \varnothing$
+        \FOR{$eps = 1:N_{\rm ep}$}
+            \STATE 观测初始状态$s_0$
+            \FOR{$t = 1:T$}
+                \STATE 根据\autoref{ch3MAC_eq_annealing}，对学习率$\alpha$退火
+                \STATE 根据\autoref{ch3MAC_eq_action}，选择动作$a_t$
+                \STATE 采取动作$a_t$进行一个时间步的数据接入，观测新状态$s'_t$，并通过\autoref{ch3MAC_eq_reward}计算奖励值$r_t$
+                \STATE 将四元组$(s_t,a_t,r_t,s'_t)$放入经验池$mem$
+                \IF{$|mem| \geq mem\_thd$}
+                    \STATE 从$mem$中取出一个mini-batch数据集$\mathcal{B}$
+                    \FOR{\textbf{each} $(s_j,a_j,r_j,s'_j) \in \mathcal{B}$}
+                        \STATE $targetQ_j = r_j + \gamma\max_{a'}Q(s'_j,a'_j;\theta')$
+                    \ENDFOR
+                    \STATE 根据\autoref{ch3MAC_eq_MSEloss}和\autoref{ch3MAC_eq_SGD}，使用SGD最小化损失函数$\mathcal{L}(\theta)$来更新参数$\theta$
+                \ENDIF
+                \STATE $s_{t+1} \leftarrow s'_t$
+            \ENDFOR
+            \STATE $\epsilon \leftarrow \max(\epsilon\cdot\epsilon_{\rm decay}, \epsilon_{\min})$
+            \IF{$eps \ \% \ D = 0$}
+                \STATE $\theta' \leftarrow \theta$
+            \ENDIF
+            \IF{$\delta\hat{\bm{p}}_{eps} \geq \delta_{\rm thd}$}
+                \STATE $mem \leftarrow \varnothing$
+                \STATE $\epsilon \leftarrow \epsilon_{\max}$
+            \ENDIF
+        \ENDFOR
+    \end{algorithmic}
+\end{algorithm}
+
+在时间步$t$结束后，智能体将四元组$(s_t, a_t, r_t, s'_t)$放入经验存储池$mem$，如果容量已达上限$mem\_size$，则替换掉产生时间最早的经验记录。
+如果此时经验池中所存储的记录数量$|mem|$已经超过经验阈值$mem\_thd$，智能体随机从$mem$中抽取$|\mathcal{B}|$条记录作为mini-batch。
+对于小批次$\mathcal{B}$中的每一条数据$(s_j, a_j, r_j, s'_j)$，通过\autoref{ch2Theory_eq_DQN}计算目标$Q$值$targetQ_j$和损失函数$\mathcal{L}(\theta)$，并使用SGD最小化损失函数来更新验证Q网络的参数$\theta$：
+\begin{equation}
+    \label{ch3MAC_eq_SGD}
+    \theta \leftarrow \theta - \alpha \frac{\partial \mathcal{L}(\theta)}{\partial \theta} \bigg|_{\theta}
+    ,
+\end{equation}
+其中，学习率$\alpha$可通过\autoref{ch3MAC_eq_annealing}退火得到，而损失函数则使用均方误差（Mean Square Error，MSE）来计算：
+\begin{equation}
+    \label{ch3MAC_eq_MSEloss}
+    \mathcal{L}(\theta) = \frac{1}{|\mathcal{B}|}\sum_{j=1}^{|\mathcal{B}|} \big( targetQ_j - Q\left( s_j,a_j;\theta \right) \big)^2
+    .
+\end{equation}
+
+在当前第$eps$个episode的训练结束后，以衰减速率$\epsilon_{\rm decay}$降低探索率$\epsilon$，直至其减小为最小值$\epsilon_{\min}$。
+每隔$D$个episode，智能体使用验证Q网络的参数$\theta$来延迟更新目标Q网络的参数$\theta'$。
+此外，智能体维护过去$D$个episode中的链路流量分布估计值，并通过\autoref{ch3MAC_eq_estimate}和\autoref{ch3MAC_eq_MDPchange}估算当前流量分布模型的变化程度$\delta\hat{\bm{p}}_{eps}$。
+当分布差异超过阈值$thd$时，认为环境MDP发生变化，清空经验池并重置探索率为最大值$\epsilon_{\max}$。

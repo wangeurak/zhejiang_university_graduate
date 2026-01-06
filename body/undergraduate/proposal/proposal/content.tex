@@ -1,0 +1,305 @@
+\newpage
+\section{项目的主要内容和技术路线}
+\label{PropoTech}
+
+\subsection{主要研究内容}
+\label{PropoTechRsch}
+
+本设计面向毫米波通信高鲁棒自组网中的关键技术，主要从以下几个方面进行研究：
+\begin{enumerate}
+    \item 基于全向信道辅助的定向天线组网方法：
+        研究全向信道辅助下的定向天线组网问题，利用全向天线传输定位信息或者邻居节点信息来辅助定向天线组网。
+    \item 基于$k$-连通的定向天线信道拓扑控制算法：
+        研究节点度约束条件下的$k$-连通需求，实现相应的拓扑控制方案，使得节点的邻居个数小于节点同时能覆盖的波束个数。
+    \item 基于全向天线辅助的定向天线信道路由策略：
+        研究符合拓扑控制后网络的多跳路由协议，使得定向信道在节点度受限的$k$-连通图下能保证正确且快速的数据传输。
+\end{enumerate}
+
+
+\subsection{技术路线}
+\label{PropoTechRoad}
+
+\subsubsection{总体技术方案}
+\label{PropoTechRoadSche}
+
+本研究的技术方案总体如\autoref{PropoFigPlan}所示，首先分析毫米波定向自组网的整体架构，对系统进行建模并分析仿真场景，从而搭建研究的仿真环境。
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.55\paperwidth]{proposal/propo_figScheme.pdf}
+    \caption{技术方案整体流程}
+    \label{PropoFigPlan}
+\end{figure}
+而后，从组网方法、拓扑控制、路由策略三个方面展开具体研究，设计定向天线自组网的组网方案、拓扑控制协议以及路由算法。
+根据所设计的方案编写相应代码，并在网络平台上进行仿真测试。
+最后，对方案性能进行分析验证，总结研究成果。
+
+
+\subsubsection{场景分析与系统建模}
+\label{PropoTechRoadModel}
+
+本设计主要面向无人协作平台，一种典型的应用场景如\autoref{PropoFigScene}所示，无人机在海域上空执行任务。
+从船舰起飞后，无人机蜂群需要在没有船舰作为控制中心的条件下进行组网，以完成编队和高空作业任务。
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.55\paperwidth]{proposal/propo_figScene_1.pdf}
+    \caption{典型的毫米波定向天线自组网场景}
+    \label{PropoFigScene}
+\end{figure}
+
+可将面向该场景的系统模型抽象如下：
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{节点模型}
+\end{itemize}
+
+距离海平面$3 \ {\rm km}$的高空有$N_0$个分布式节点，节点可通过 GPS 获取地球坐标系下自身的位置信息$(x,y,z)$。
+每个节点配备全向和定向天线，可以自主完成组网、路由等功能。
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{拓扑模型}
+\end{itemize}
+
+对于每个节点$v \in V$，以及节点间的直接（与一跳邻居）通信链路$e \in E$，认为所有节点处于同一高度，可构建二维网络拓扑图$G=(V,E)$。
+若图中的任意两个节点$u$和$v$之间存在传输路径，则认为拓扑图$G$是连通的:
+\begin{equation}
+    \label{eqConnect}
+    \forall u,v \in V, \ \exists \{p_i\} \subseteq V , \ u \leftrightarrow p_1 \leftrightarrow p_2 \leftrightarrow \cdots \leftrightarrow p_n \leftrightarrow v 
+\end{equation}
+
+对于网络拓扑图$G=(V,E)$，若不存在大小为$k-1$的点集$V^{\prime}$，使得去除该点集及其所关联的边集$E^{\prime}$后的拓扑图$G=(V-V^{\prime},E-E^{\prime})$不连通，则称$G$是$k$-连通的。
+特别地，若去除某个节点$v_i$后就会使得$G$不连通，则称$v_i$为全局割点。
+非割点的等价定义为，$v_i$的任意两个邻居节点$u$和$v$之间存在不经过$v_i$的等价连通路径\cite{yanFeiXingZiZuWangZhongJiYuRongCuoDeTuoBuKongZhiSuanFaYanJiu2019}：
+\begin{equation}
+    \label{eqConnectCut}
+    \forall u,v \in {\rm Neigh}(v_i), \ \exists \{p_i \neq v_i \} \subseteq V , \ u \leftrightarrow p_1 \leftrightarrow p_2 \leftrightarrow \cdots \leftrightarrow p_n \leftrightarrow v 
+\end{equation}
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{传输模型}
+\end{itemize}
+
+由于在$3 \ {\rm km}$的高空障碍物少，并且无人机群以类似的运动模式共同前进，因此多径时延以及多普勒频移的影响较小。可以认为信号传输满足 Friis 公式\cite{rappaportWirelessCommunicationsPrinciples1996}：
+\begin{equation}
+    \label{eqFriis1}
+    P_{\rm r}(d) = P_{\rm t} \frac{G_{\rm t} G_{\rm r}}{L} \frac{\lambda^2}{(4\pi)^2} d^{-n} = P_{\rm t} \frac{G_{\rm t} G_{\rm r}}{L} \frac{(c/f)^2}{(4\pi)^2} d^{-n}
+\end{equation}
+
+其中$f$为载波频率，$c$为光速，$L$为系统损耗因子。可将\autoref{eqFriis1}写成${\rm dB}$表示的形式：
+\begin{equation}
+    \label{eqFriisdB}
+    P_{\rm r}(d)[{\rm dBm}] = P_{\rm t}[{\rm dBm}] + G_{\rm t}[{\rm dB}] + G_{\rm r}[{\rm dB}] + 20\lg\frac{c}{4\pi L} - 20\lg f - 10n\lg d
+\end{equation}
+
+认为高空电磁波传输近似自由空间，取$n=2$、$L=1$，此时节点$v_i$所发送的消息在节点$v_j$处的接收功率可表示为（二者相距$l_{i,j}$）：
+\begin{equation}
+    \label{eqFriisdB1}
+    P_{\rm r}(j)[{\rm dBm}] = P_{\rm t}(i)[{\rm dBm}] + G_{\rm t}(i)[{\rm dB}] + G_{\rm r}(j)[{\rm dB}] + C - 20\lg f - 20\lg l_{i,j}
+\end{equation}
+
+
+\subsubsection{研究点1·基于全向信道辅助的定向天线组网方法}
+\label{PropoTechRoadNet}
+
+本设计使用全向辅助的定向天线组网，即节点的组网分为两部分：全向组网与定向组网。
+首先进行全向天线组网，获得邻居列表以及邻居位置信息后，再进行定向波束对准。
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{全向组网}
+\end{itemize}
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.75\paperwidth]{proposal/propo_figOmni.pdf}
+    \caption{全向组网过程描述}
+    \label{PropoFigOmni}
+\end{figure}
+
+全向组网主要分为两个阶段：时基同步和网络建立，之后也需要周期性地发布网络信息以维持网络，其具体过程如\autoref{PropoFigOmni}所示。
+首先需要对全网节点进行时基同步，自同步过程依靠节点簇分层来实现。
+首先，以顶层簇头节点的时钟为基准时钟，子网中的各节点（下一层簇的簇头节点）接收来自顶层簇头节点的同步帧，将自己时钟锁定到基准时钟上。
+然后，子网中的各节点作为各自子网的簇头节点重复上述过程，实现各自子网的时基同步。
+依次在所有层级的子网完成上述过程，最终将实现全网所有节点的时基同步。
+
+时基同步结束后认为节点已经在线，可以开始网络建立，即节点之间互相广播在线节点列表，其具体过程包括在线节点信息的汇聚和发放。
+首先所有节点根据自身距离簇头节点的跳数在对应时隙广播组网消息（其中包含本地在线节点列表），从最大跳数的节点处开始；
+节点在收到组网消息后，更新本地在线节点列表，并广播组网消息；
+重复上述过程，在线节点信息按照层级向上汇聚至顶层簇头节点；
+此时簇头节点已知全网在线节点，再将组网信息按照跳数发放给子网内节点，完成全网的组网建立。
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{定向组网}
+\end{itemize}
+
+全向组网之后，所有节点已经更新全网在线节点信息，也获取了自己的一跳邻居节点列表，可以进行定向组网。
+定向组网主要目的是实现节点间的波束对准，即定向天线的天线主瓣交会，从而构建定向数据链路，如\autoref{PropoFigBeamalign}。
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.6\paperwidth]{proposal/propo_figBeam.pdf}
+    \caption{波束对准问题示意\cite{liExploreEliminateOptimized2019}}
+    \label{PropoFigBeamalign}
+\end{figure}
+
+定向组网基于 HDND（Hungting-based Directinal Neghbor Discovery）算法\cite{wangDirectionalNeighborDiscovery2021}，该算法本质是一种基于“追逐”的确定性算法，模型假定所有节点都位于一个二维平面上，这与本研究的场景匹配。
+所有节点设置发送和接收两种模式，通过对每个节点的标号编码来分配状态码（长度为$L$，与节点数量有关），从而控制组网过程中不同时隙的节点状态。
+设发送和接收节点的波束宽度为$\theta_{\rm T}$和$\theta_{\rm R}$，扫描角速度为$\omega_{\rm T}$和$\omega_{\rm R}$（$\omega_{\rm R}/\omega_{\rm T}=p/q$），
+HDND 算法保证只要满足如下条件，就可以在接收端$p$轮（发送端$q$轮）扫描内完成波束对准：
+\begin{equation}
+    \label{eqHDND1}
+    p\theta_{\rm T} + q\theta_{\rm R} > 2\pi
+\end{equation}
+
+同时，HDND算法还保证了最差情况下定向组网所需时间的下界：
+\begin{equation}
+    \label{eqHDND2}
+    T_{\rm worst} = \frac{32 \pi pqL}{p\theta_{\rm T} + q\theta_{\rm R} - 2\pi} \geq \frac{64 \pi^2 L}{\theta_{\rm T} \theta_{\rm R}}
+\end{equation}
+
+
+\subsubsection{研究点2·基于$k$-连通的定向天线信道拓扑控制算法}
+\label{PropoTechRoadTopo}
+
+由于定向天线波束有限，本研究的定向天线同时只能对准一个方向，因此需要通过拓扑控制减少节点的度，使节点的邻居尽可能少。
+拓扑控制的极限是1-连通图，其没有容错能力，丢失任意一个节点就有可能使拓扑图变非连通。
+因此在完成组网获得全网拓扑后，优先计算2-连通图；
+若存在全局割点，再计算1-连通图；
+如果连1-连通图都不存在，只能计算最大的连通子图，通过时分扫描的方式连通全网，如\autoref{PropoFigTopo}所示。
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.6\paperwidth]{proposal/propo_figTopo.pdf}
+    \caption{节点度约束下的拓扑控制}
+    \label{PropoFigTopo}
+\end{figure}
+
+指定连通度$k$的拓扑控制算法例如 RESP 算法，该算法能够在确保$k$连接并保留最小权重路径\cite{wangRESPKconnectedResidual2013}。
+算法的大致过程如下：
+\begin{enumerate}
+    \item 信息获取：通过全向广播信道获取一跳邻居节点的位置信息，每个节点$v$通过邻居信息构建局部子图$G(v)=(V(v),E(v))$。
+    \item 拓扑建立：每个节点$v$在局部子图$G(v)$的基础上构建局部$k$-连通生成子图$S_v=(V(S_v),E(S_v))$。
+    首先通过例如 Dijkstra 的单源最短路径算法生成$v$的最短路径树$T_v=(V(T_v),E(T_v))$，将$E(T_v)$中的边加到$E(S_v)$中。
+    对$E(v)$中的边按权重排序，权重度量取节点间的欧氏距离$w(u,v)=d_{\rm E}(u,v)$，当距离相同时比较节点的序号。
+    按照权重由小到大遍历$E(v)$中的边，若边$e(u,v)$不在$E(S_v)$中且$u$与$v$未$k$-连通，则将$e(u,v)$加到$E(S_v)$中。
+    称$k$-连通生成子图$S_v$中的节点为$v$的逻辑邻居。
+    \item 传输功率控制：调整每个节点的发送功率，使其仅能覆盖逻辑邻居。
+\end{enumerate}
+
+
+\subsubsection{研究点3·基于全向天线辅助的定向天线信道路由策略}
+\label{PropoTechRoadRoute}
+
+本设计使用基于环的定向路由算法（如\autoref{PropoFigRoute}），方案主要包括如下步骤：
+\begin{enumerate}
+    \item 节点位置信息收集：初始化时每个节点通过先验信息或定位系统已知全网节点的初始位置信息，当节点发生移动时，可通过信息交互进行位置信息更新。
+    \item 全网定向天线连接关系矩阵计算：通过节点位置信息计算节点间距离，根据定向天线传输距离和节点间距离计算节点间链路连接情况，从而得到全网定向天线连接关系矩阵。
+    \item 基于环的定向天线控制拓扑计算：考虑全网定向天线连接关系矩阵所形成的拓扑图为无向图，记图上的节点总数为$N_0$，利用 DFS 算法进行环搜索，当剩余不在环上的孤立节点数不大于$h N_0$（$0 \leq h < 1$）时停止搜索，最终得到$M$个环。
+        遍历剩余孤立节点，依次找到与环上节点存在连接关系的节点，直到所有剩余节点与环建立连接。
+        对于$M$个环，依次找到每两个环之间的连接节点，最终得到基于环的定向天线控制拓扑。
+    \item 基于环的定向路由计算：根据所得到的网络拓扑，对不同拓扑位置的节点进行分类。
+        包括环上节点、直接连接节点和间接连接节点，其中环上节点定义为通过环搜索得到的在环上的节点，
+        直接连接节点定义为非环上但与环上节点存在连接关系的节点，
+        间接连接节点定义为非上述二类节点，但与二者存在连接关系的节点。
+        根据源节点和目的节点的类型，选择路由计算方式，得到基于环的定向路由。
+    \item 收集更新节点位置信息，并更新定向路由表。
+\end{enumerate}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.45\paperwidth]{proposal/propo_figRoute.pdf}
+    \caption{路由方案示意图}
+    \label{PropoFigRoute}
+\end{figure}
+
+
+\subsubsection{方案验证与总结}
+\label{PropoTechRoadConclude}
+
+本设计使用 OPNET 仿真软件搭建网络仿真环境，并对所设计的方案进行仿真验证。
+OPNET 是目前主流的网络仿真软件之一，整合了各个仿真阶段所需的模型设计工具和数据分析工具，
+为通信网络系统的建模提供了全面的模拟仿真开发环境\cite{chenOPNETWangLuoFangZhen2004}。
+%OPNET 通过执行离散事件来仿真分析各种网络系统的行为和性能，场景中所有对象共用一个仿真时钟，
+%仅当事件执行时仿真时间才会前进，事件依照仿真核心所维护的事件列表依次执行\cite{liOPNETModelerWangLuoJianMoYuFangZhen2006}。
+
+对所设计的技术方案进行代码实现，并在基于 OPNET 搭建的仿真环境中对方案进行测试。对仿真结果进行分析，并将其与理论推导对比验证，进而对设计的算法进行相关优化。
+最后总结所工作内容，完成毕业论文的撰写。
+
+
+\subsection{可行性分析}
+\label{PropoTechSuccess}
+
+\subsubsection{存在难点}
+\label{PropoTechSuccessProb}
+
+上文在\autoref{PropoBkgBkgDire}中提起过隐藏终端与暴露终端问题，这也是目前自组网的难点之一\cite{sekidoDirectionalHiddenTerminal2005a}。
+隐藏终端指由于节点之间无法监听到对方（互相隐藏），本不能同时发送数据的节点同时发包，导致碰撞。
+如\autoref{PropoFigHiddenExposed}中的(a)所示，A 和 C 都要向节点 B 发送数据，但是 A 和 C 不在对方的传输范围内，因此检测不到信道占用，同时向 B 发送数据导致碰撞。
+
+% \begin{figure}[!htbp]
+%     \centering
+%     \includegraphics[width=0.4\paperwidth]{proposal/propo_figHidden.pdf}
+%     \caption{隐藏终端问题描述}
+%     \label{PropoFigHidden}
+% \end{figure}
+
+\begin{figure}[!htbp]
+    \centering
+    \subfigure[隐藏终端]{
+        \includegraphics[width=0.4\paperwidth]{proposal/propo_figHidden.pdf}
+        %\caption{fig1}
+    }
+    \subfigure[暴露终端]{
+        \includegraphics[width=0.32\paperwidth]{proposal/propo_figExposed.pdf}
+        %\caption{fig1}
+    }
+    \caption{隐藏终端和暴露终端问题描述}
+    \label{PropoFigHiddenExposed}
+\end{figure}
+
+暴露终端指由于节点间可以互相监听对方（互相暴露），本可以同时发送的数据未能同时发送，导致资源浪费。
+如\autoref{PropoFigHiddenExposed}中的(b)所示，B 要向 A 发包，C 要向 D 发包，由于 B 和 C 互相在对方传输范围内，会认为信道被占用，同时至多只有一个节点发送数据。
+但实际上 A 并不在 C 的范围内，D 也不在 B 的范围内，B 和 C同时发包并不会引起碰撞。
+
+% \begin{figure}[!htbp]
+%     \centering
+%     \includegraphics[width=0.32\paperwidth]{proposal/propo_figExposed.pdf}
+%     \caption{暴露终端问题描述}
+%     \label{PropoFigExposed}
+% \end{figure}
+
+而在毫米波定向自组网的场景中，这些问题将更加严重\cite{zhengDingXiangAdHocWangLuoYinCangYuBaoLuZhongDuanWenTiDeYanJiu2012}。
+一方面，定向和全向天线的传输范围可能不一致，在全向天线看来的非隐藏/暴露终端，当进入定向组网阶段时就会出现问题。
+另一方面，由于“耳聋”效应，定向天线的覆盖范围更小，信道监听更加困难，存在更多隐藏终端。
+这甚至难以通过 RTS/CTS 机制来解决，因为其他节点的定向天线未必对准发包节点，不能保证全向或定向发送的 RTS/CTS 包能被监听到，也就无法避免碰撞。
+
+此外，毫米波自组网的仿真环境搭建也存在不小的挑战。
+首先是跨层仿真问题，由于需要考虑定向组网时的波束对准，需要物理层向 MAC 层反馈接收功率等信息，同时也需要上层提供 GPS 位置信息辅助组网。
+OPNET 中通过一个流水线管道来实现无线收发信机机制，由14个管道阶段完成信道匹配、功率计算、错误统计等工作\cite{liOPNETModelerWangLuoJianMoYuFangZhen2006}。
+同时，还需要建立定向天线的增益模式。
+由于 OPNET 中自带的系统模型并不符合研究的要求，需要根据实际天线的主瓣增益、$3 \ {\rm dB}$宽度、旁瓣抑制度等参数建立天线模型，并将其输入到 OPNET 环境中。
+
+
+\subsubsection{现有技术基础}
+\label{PropoTechSuccessBase}
+
+首先，自组织网络是实验室主要的研究方向之一，实验室也承接过不少相关的项目，在相应领域有充足的经验。
+目前实验室已经完成了全向自组织网络的系统搭建，基本的全向信道组网和路由算法也已通过仿真，可以为毫米波定向自组网的研究提供技术支持。
+
+此外，在开题阶段过去的两个月中，本人已经了初步学习了 OPNET 仿真软件的使用，了解了仿真机制以及模型使用。
+同时也进行了文献调研，掌握了相关的通信协议和算法原理。
+在与老师以及师兄师姐商讨后，目前已经大致完成了仿真场景的搭建，构建了定向天线的基础模型，设计了初步的节点定向对准方案，并在两个节点的简单网络场景中进行了仿真测试。

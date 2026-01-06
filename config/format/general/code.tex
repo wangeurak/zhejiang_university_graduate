@@ -1,0 +1,35 @@
+\renewcommand{\lstlistingname}{代码}
+\DeclareCaptionFont{white}{\color{white}}
+\DeclareCaptionFormat{listing}{\colorbox[cmyk]{0.43, 0.35, 0.35,0.01}{\parbox{\textwidth}{\hspace{15pt}#1#2#3}}}
+\captionsetup[lstlisting]{format=listing,labelfont=white,textfont=white, singlelinecheck=false, margin=0pt, font={bf,footnotesize}}
+\usepackage{listings}
+% 代码格式和颜色定义
+\definecolor{dkgreen}{rgb}{0,0.6,0}
+\definecolor{comment}{rgb}{0.40,0.40,0.40}
+\lstset{
+  frame=tb,
+  aboveskip=3mm,
+  belowskip=3mm,
+  xleftmargin=0em,
+  xrightmargin=0em,
+  showstringspaces=false,
+  columns=flexible,
+  framerule=1pt,
+  rulecolor=\color{gray!35},
+  backgroundcolor=\color{gray!5},
+  basicstyle={\linespread{1}\footnotesize\ttfamily},
+  numbers=none,
+  numberstyle=\tiny\color{gray!8},
+  keywordstyle=\color{blue},
+  commentstyle=\bfseries\color{comment},
+  stringstyle=\color{dkgreen},
+  breaklines=true,
+  breakatwhitespace=true,
+  tabsize=2,
+}
+\lstloadlanguages{
+    C,
+    C++,
+    Python,
+    Java
+}

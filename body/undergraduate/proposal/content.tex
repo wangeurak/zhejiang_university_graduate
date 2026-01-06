@@ -1,0 +1,33 @@
+\cleardoublepage
+
+\ifthenelse{\equal{\Type}{thesis}}
+{
+    % `thesis` content
+    % \begin{refsection}
+        \newrefsection
+        \inputbody{proposal/review/review}
+    % \end{refsection}
+
+    % \begin{refsection}
+        \newrefsection
+        \inputbody{proposal/proposal/proposal}
+    % \end{refsection}
+
+    \newrefsection
+    \inputbody{proposal/translation/translation}
+    
+    \inputbody{proposal/original/original}
+}
+{
+    \ifthenelse{\equal{\Type}{design}}
+    {
+        % `design` content
+        \inputbody{proposal/proposal/proposal}
+        \inputbody{proposal/translation/translation}
+        \inputbody{proposal/original/original}
+        \inputbody{proposal/midcheck/midcheck}
+    }
+    {
+        % Wrong Input
+    }
+}

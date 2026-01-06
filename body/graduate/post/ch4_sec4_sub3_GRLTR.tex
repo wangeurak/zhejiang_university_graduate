@@ -1,0 +1,119 @@
+基于上述算法设计，本节提出了适用于移动定向自组网的生成式强化学习辅助的流量驱动路由协议，简记为GRL-TR（GRL-based Traffic-driven Routing）。
+首先使用GAIL进行集中式离线训练，将收敛后的模型部署到每个节点中，节点通过流量感知获取链路状态，并使用DQN模型分布式地在线计算路由表。
+此外，为了适应自组网的移动性和窄波束天线，本文使用基于节点ID编码的邻居发现策略，在获取定向邻居列表和波束方向的同时，尽可能降低路由维护开销。
+下对GRL-TR协议的过程进行具体阐释。
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{集中式离线预训练}
+\end{itemize}
+
+结合\autoref{ch4_sec4_sub1}和\autoref{ch4_sec4_sub2}中阐述的全局路由算法和训练框架，GAIL-DQN模型的离线训练过程可见于\autoref{ch4Route_alg_GAIL}。
+首先初始化判别器和生成器参数，而后对于每一个episode，生成器首先观测初始状态$s_0$。
+在每个episode中的时间步$t$中，生成器根据状态$s_t$使用$\epsilon$贪婪策略选择动作$a_t$，并向判别器输入生成样本$(s_t,a_t)$。
+专家策略则通过$Topo_t$、$Delay_t$、$Traf_t$使用扩展的Dijkstra计算当前网络切片下的全局专家动作$a_{\rm E}$，并向判别器输入专家样本$(s_t,a_{\rm E})$。
+判别器使用专家样本和生成样本计算代价，并通过\autoref{ch4Route_eq_loss}和\autoref{ch4Route_eq_GD}使用SGD最大化损失函数$\mathcal{L}_{\omega}$来更新参数$\omega$。
+
+\begin{algorithm}[htbp]
+    \songti \zihao{5}
+    \floatname{algorithm}{算法}
+    \renewcommand{\algorithmicrequire}{\textbf{输入:}}
+    \renewcommand{\algorithmicensure}{\textbf{输出:}}
+    \caption{使用GAIL-DQN的离线预训练过程}
+    \label{ch4Route_alg_GAIL}
+    \begin{algorithmic}[1]
+        \STATE 初始化判别器神经网络参数：$\omega \leftarrow \bm{0}$
+        \STATE 初始化DQN生成器训练参数：$\theta \leftarrow \bm{0}$, \ $\theta' \leftarrow \theta$, \ $\epsilon \leftarrow \epsilon_{\max}$, \ $mem \leftarrow \varnothing$
+        \FOR{$eps = 1:N_{\rm ep}$}
+            \STATE 生成器观测初始状态$s_0$
+            \FOR{$t = 1:T$}
+                \STATE 生成器根据$\epsilon$贪婪策略选择动作$a_t$，向判别器输入$(s_t,a_t)$
+                \STATE 专家策略通过$Topo_t$、$Delay_t$、$Traf_t$使用\autoref{ch4Route_alg_Dijk}计算专家动作$a_{\rm E}$，并输入判别器
+                \STATE 判别器根据\autoref{ch4Route_eq_loss}和\autoref{ch4Route_eq_GD}，使用梯度下降法最大化损失函数$\mathcal{L}_{\omega}$来更新参数$\omega$
+                \STATE 判别器向生成器输出代价$D_{\omega}(s_t,a_t)$
+                \STATE 节点采取动作$a_t$进行一个时间步的数据接入，生成器观测新状态$s'_t$，专家策略统计新的度量矩阵$Topo'_t$、$Delay'_t$、$Traf'_t$
+                \STATE 生成器根据\autoref{ch4Route_eq_reward}使用代价计算奖励值$r_t$， 并将四元组$(s_t,a_t,r_t,s'_t)$放入经验池$mem$，通过最小化损失函数$\mathcal{L}_{\theta}$来更新参数$\theta$，其具体过程可参照\autoref{ch3Mac_alg_RLMAC}中的7-13行
+                \STATE $s_{t+1} \leftarrow s'_t$
+                \STATE $Topo_{t+1} \leftarrow Topo'_t$, \ $Delay_{t+1} \leftarrow Delay'_t$, \ $Traf_{t+1} \leftarrow Traf'_t$
+            \ENDFOR
+        \ENDFOR
+        \STATE $\epsilon \leftarrow \max(\epsilon\cdot\epsilon_{\rm decay}, \epsilon_{\min})$
+        \IF{$eps \ \% \ D = 0$}
+            \STATE $\theta' \leftarrow \theta$
+        \ENDIF
+    \end{algorithmic}
+\end{algorithm}
+
+而后，判别器向生成器返回代价$D_{\omega}(s_t,a_t)$，生成器据此通过\autoref{ch4Route_eq_reward}计算奖励值$r_t$。
+节点将动作$a_t$作为路由表进行一个时间步的数据接入转发，在此过程中，生成器观测新状态$s'_t$作为下一时间步的状态$s_{t+1}$，专家策略则统计新的链路度量矩阵$Topo'_t$、$Delay'_t$、$Traf'_t$作为下一时间步的网络切片$Topo_{t+1}$、$Delay_{t+1}$、$Traf_{t+1}$。
+最后生成器将当前时间步的记录$(s_t,a_t,r_t,s'_t)$放入经验池，并通过mini-batch和SGD最小化损失函数$\mathcal{L}_{\theta}$来更新验证Q网络的参数$\theta$。
+每过$D$个episode，生成器使用$\theta$更新目标Q网络的参数$\theta'$，其中DQN的具体训练过程与前文介绍的\autoref{ch3Mac_alg_RLMAC}类似，此处不过多赘述。
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{定向邻居拓扑维护}
+\end{itemize}
+
+由于自组网节点的移动性，各节点之间的相对距离和方向都会发生变化，这就要求路由协议能够实时维护网络拓扑。
+不妨假定节点的运动模式具有连续性，其在充分小的时间间隔（例如一个时间步）内近似匀速直线运动，速度不会发生剧烈跳变。
+那么可以认为每个时间步内的相对运动通常不会导致邻居离开原有的天线扇区和通信范围，此时通过简单的波束跟踪就可以实现邻居维护。
+具体而言，对于每一次数据传输，接收节点都会根据物理层反馈的信噪比等参数衡量当前链路质量，决定是否要与发送节点在原扇区方向附近进行波束扫描，并选择信道质量最佳的方向，从而实现定向波束跟踪维护。
+
+\begin{figure}[!htb]
+    \centering
+    \includegraphics[width=0.35\paperwidth]{./ch4_route/img_sacn.pdf}
+    \caption{定向邻居发现过程切片示例}
+    \label{ch4Route_fig_scan}
+\end{figure}
+
+对于更大时间尺度上的相对运动，则需要节点进行周期性的邻居发现来维护定向邻居列表和天线方向。
+本文参考DTRA协议中提出的波束扫描策略进行定向邻居发现，相较于暴力搜索所有波束方向对，可以将算法复杂度从$O\left( k^2 \right)$降至$O\left( k\log N \right)$，其中$N$和$k$分别为节点和扇区数量\cite{zhangDTRADirectionalTransmission2005}。
+首先将节点按照ID进行二进制编码，并根据二进制序列的每一比特安排每一轮扫描，0或1分别表示节点作为接收或发送方。
+显然对于$N$节点网络，需要的扫描轮数为$\lceil \log_2 N \rceil$。
+在每一轮扫描中，所有节点同时旋转一周扫过全部$k$个扇区，保证所有发送方和接收方的角度各自相同，且收发双方相差180度。
+由此可以确保经过$\lceil \log_2 N \rceil$轮共$k\lceil \log_2 N \rceil$次波束扫描，所有一跳邻居之间都有一次收发匹配的波束对准，从而完成邻居发现。
+\autoref{ch4Route_fig_scan}中展示了一个8节点的波束扫描示例，当前为第1轮扫描（共3轮），节点0到3的最高位为1作为接收方（虚框线波束），节点4到7的最高位为0作为发送方（实框线波束）。
+在此次波束扫描中，节点3和5恰好收发匹配且方向对准，互相发现对方为定向邻居。
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{分布式在线路由决策}
+\end{itemize}
+
+自组网节点部署了预训练的DQN模型后，通过上述维护机制更新定向邻居列表，进行分布式的在线路由计算，其过程可见于\autoref{ch4Route_alg_GRLTR}。
+每过一个路由维护周期（$T_{\rm maint}$个时间步），节点进行邻居发现。
+在每个时间步$t$中，节点首先与邻居交互路由信息，也即上一时间步中观测的当前链路状态$s_{\rm{my},t}$，而后将收集到的邻居链路状态$s_{{\rm nbr},t}$与自身链路状态拼接得到状态$s_t$，并输入DQN模型中选择最优动作$a_t$作为路由表。
+节点在数据接入转发过程中，统计链路度量$s'_{\rm{my},t}$作为下一时间步的链路状态$s_{\rm{my},t+1}$。
+此外对于每一次数据传输，节点判断是否需要进行波束跟踪来维护定向邻居的波束方向。
+
+\begin{algorithm}[htbp]
+    \songti \zihao{5}
+    \floatname{algorithm}{算法}
+    \renewcommand{\algorithmicrequire}{\textbf{输入:}}
+    \renewcommand{\algorithmicensure}{\textbf{输出:}}
+    \caption{基于生成对抗DQN的流量驱动定向自组网路由策略}
+    \label{ch4Route_alg_GRLTR}
+    \begin{algorithmic}[1]
+        \STATE 通过\autoref{ch4Route_alg_Dijk}和\autoref{ch4Route_alg_GAIL}离线训练DQN模型
+        \STATE 对于每个节点$i$，部署预训练的DQN模型，分布式地执行以下步骤
+        \STATE 观测初始链路状态$s_{\rm{my},0}$
+        \FOR{$t=0:\infty$}
+            \IF{$t \ \% \ T_{\rm maint} = 0$}
+                \STATE 定向邻居发现
+            \ENDIF
+            \STATE 与所有定向邻居交互路由信息，获取当前时间步$t$中所有邻居节点的链路状态$s_{{\rm nbr},t}$
+            \STATE 将$s_{{\rm nbr},t}$与$s_{\rm{my},t}$拼接得到当前状态$s_t$，并输入DQN模型获得最大化$Q$值的动作$a_t$
+            \STATE 将$a_t$作为路由表进行一个时间步的数据接入和转发，观测新的链路状态$s'_{\rm{my},t}$，期间每一次数据传输都尝试进行波束跟踪维护
+            \STATE $s_{\rm{my},t+1} \leftarrow s'_{\rm{my},t}$
+        \ENDFOR
+    \end{algorithmic}
+\end{algorithm}

@@ -1,0 +1,31 @@
+\cleardoublepage
+\chapternonum{Abstract}
+
+\quad
+
+With the development of information technology and the evolution of communication protocols, wireless networks have gradually covered most areas of the world.
+The ad hoc networks, which benefit from the convenient deployment, flexible topology and distributed architecture, can adapt to the increasingly rich scenarios and are widely used in multiple fields.
+However, the rapidly growing traffic and increasingly insufficient spectrum resources have prompted researchers to use directional antennas with the continuous bandwidth in millimeter wave band for high-speed data transmission, and have also spawned the research on directional ad hoc network (DANET).
+Nevertheless, the mobile topology, decentralized structure and narrow-beam antennas have also posed new challenges to the design of medium access control (MAC) and routing protocols in DANETs.
+To this end, facing the DANET scenario, this thesis introduces reinforcement learning (RL) and traffic-aware to address the resource utilization in slot allocation and congestion avoidance in path planning, and proposes the RL-assisted traffic-adaptive MAC protocol and traffic-driven routing scheme.
+
+Firstly, we introduce the development background and application prospects of ad hoc networks, explain the difficulties caused by directional antennas in the design of protocols, and based on this, we explain the necessity of intelligent algorithms and traffic perception.
+We also introduce the research status of MAC and routing strategies in DANETs, and briefly introduce the purpose and contribution of our thesis.
+
+Secondly, we introduce the technical principles of protocols in DANETs and classify commonly used MAC and routing protocols, including traditional schemes and intelligent strategies.
+We also introduce the basic principles of RL and the framework of Deep Q-Network (DQN) algorithm, and explain the theories of continual RL (CRL) and generative adversarial imitation learning (GAIL).
+
+Next, for the difficulty of slot scheduling in DANETs, especially the adaptation of allocation strategies to unbalanced business traffic in task-driven scenarios, we propose a CRL-assisted traffic-adaptive MAC protocol.
+Referring to the graph coloring-based MAC protocol, the scheme realizes distributed time-division access without broadcast channels, and uses the DQN algorithm for traffic-aware on this basis, so that nodes can adjust the slot allocation strategy according to the link traffic distribution.
+In addition, for the piecewise stationary traffic distribution in task-driven scenarios, we use CRL theory to improve the convergence speed of DQN in unstable environments.
+The simulation results also show that compared with the selected baseline schemes, the proposed MAC protocol can achieve higher throughput, lower delay, lower acket loss rate and better adaptability to dynamic traffic scenarios.
+
+Finally, in order to solve the problems of high broadcast flooding overhead, traffic congestion control and directional neighbor maintenance in mobile DANETs, we propose a generative RL-based traffic-driven routing protocol.
+The scheme calculates the global static routing considering congestion avoidance under a given network snapshot with traffic-driven multi-dimensional link metrics and the multi-objective constrained Dijkstra algorithm.
+Then this global routing is used as the expert strategy for GAIL to train the DQN model offline.
+The nodes periodically perform neighbor discovery and distributed use the pre-trained DQN model to obtain the routing table online in real time.
+The simulation results show that compared with baseline schemes, the proposed routing strategy shows obvious performance improvements in terms of computational overhead, communication latency, network throughput, packet delivery rate and mobile adaptability.
+
+\quad
+
+\noindent\textbf{Keywords: }DANET; MAC; Routing; DQN; CRL; GAIL; Traffic-Aware

@@ -1,0 +1,4 @@
+/mnt/d/Academy/zjuthesis
+/mnt/f/大论文/论文/zjuthesis
+rm -r ./out/*
+Remove-Item * -Recurs

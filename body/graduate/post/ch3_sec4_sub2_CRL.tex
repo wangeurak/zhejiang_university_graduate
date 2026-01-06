@@ -1,0 +1,50 @@
+正如\autoref{ch2_sec4_subsec1}中所论述的，一个使用三元组$(e,v,\Lambda)$描述的强化学习问题，当其满足\autoref{ch2Theory_eq_CRLmodel}时，四元组$(e,v,\Lambda,\Lambda_{\rm B})$可以表示一个CRL问题，其中$\Lambda_{\rm B} \generates \Lambda$。
+那么对于一个使用$(e,Q,\Lambda)$描述的DQN模型，其能被视作一个持续DQN问题所需要满足的条件也类似，同样要求对于任意最优智能体$\lambda^* \in \Lambda^{*}$，都有$\lambda^{*} \notreaches \Lambda_{\rm B}$，其中最优智能体是使用能令$Q$值最大化策略的智能体：
+\begin{equation}
+    \label{ch3MAC_eq_CRLdqn}
+    \Lambda^{*} = \left\{ \lambda\in\Lambda | \mathop{\arg\max}_{\lambda} Q(e,\lambda) \right\}
+    ,
+\end{equation}
+
+当满足上述条件时，可以认为$(e,Q,\Lambda,\Lambda_{\rm B})$描述了一个持续DQN问题。
+而对于本文所研究的场景，当网络切换任务并引起链路流量分布变化时，环境$e$的MDP模型也随之改变。
+在这种情况下，任何已经训练收敛的智能体$\lambda^*$，其当前的策略$\pi$都不再是最优的，这也意味着所有在之前环境中满足$\lambda \reaches \Lambda_{\rm B}$的智能体，在新的环境中都不再是最优智能体。
+因此所有智能体都不能最终维持到达基底，即有$\lambda \notreaches \Lambda_{\rm B}$，那么任务驱动场景下的数据接入就是一个CRL问题，需要改良DQN算法以使得节点能更快敛于切换后的环境。
+
+首先，为了使得智能体能够直接感知环境的变化，考虑使用节点所观测的状态$s_t$各分量的求和作为对链路流量分布$\bm{p}$的估计$\hat{\bm{p}}$。
+对于每个训练回合（Episode），智能体记录每个训练时间步$t$中的链路流量观测$\hat{\bm{p}}_t$，并对episode中所有$T$个时间步取平均值，作为当前第$eps$个episode链路流量分布的近似估计$\hat{\bm{p}}_{eps}$，具体表示为：
+\begin{equation}
+    \label{ch3MAC_eq_estimate}
+    \hat{\bm{p}}_{eps} = \frac{1}{T} \sum_{t=1}^{T} \hat{\bm{p}}_t = \frac{1}{T} \sum_{t=1}^{T} \big( \bm{u}_t + \bm{q}_t + \bm{d}_t \big)
+    .
+\end{equation}
+
+同时，智能体记录过去$D$个episode中的估计结果，并计算当前估计值$\hat{\bm{p}}_{eps}$与这$D$个记录值的平均距离$\delta\hat{\bm{p}}_{eps}$，并使用折扣因子$\gamma$对求和权重进行衰减，从而估计链路流量分布的变化情况：
+\begin{equation}
+    \label{ch3MAC_eq_MDPchange}
+    \delta\hat{\bm{p}}_{eps} = \frac{\sum_{n=1}^{D} \gamma^{n-1} \Vert \hat{\bm{p}}_{eps} - \hat{\bm{p}}_{eps-n} \Vert_2}{\sum_{n=0}^{D-1}\gamma^{n}} 
+    = \frac{1-\gamma}{1-\gamma^D} \sum_{n=1}^{D} \gamma^{n-1} \Vert \hat{\bm{p}}_{eps} - \hat{\bm{p}}_{eps-n} \Vert_2
+    ,
+\end{equation}
+其中，向量的距离度量使用欧几里德范数。
+此外，所有向量$\hat{\bm{p}}$均被归一化为分量求和为$1$的概率分布列，即$\Vert \hat{\bm{p}} \Vert_1 = 1$，此时可以将$\delta\hat{\bm{p}}$的取值约束在范围$[0,1]$内。
+
+如果当前epsiode的估计值与过去记录值的差距$\delta\hat{\bm{p}}_{eps}$超过阈值$\delta_{\rm thd}$，则认为链路流量分布发生了剧烈变化，此时网络切换任务并引发了环境MDP改变。
+其中$\delta_{\rm thd} \in [0,1]$为一个可预设的超参数，$\delta_{\rm thd}$取值越小，智能体对流量分布波动就越敏感；而当$\delta_{\rm thd}=1$时，智能体将无法感知环境变化，退化为原始DQN算法。
+当环境的MDP变化时，本研究使用以下几个操作来加速智能体对新网络状态的收敛：
+\begin{enumerate}
+    \item 经验池清空：当MDP改变时，智能体将经验存储池$mem$中的所有记录的四元组$(s,a,r,s')$清空。
+        这样智能体可以立刻遗忘在之前环境$e$中积累起来的所有已经过时的历史$h$，从零开始重新搜索学习。
+    \item 探索率重置：当MDP改变时，智能体停止对探索率$\epsilon$的衰减，将其重置为初始最大值$\epsilon_{\max}$。
+        由此智能体将以更大的概率尝试一些已经被过去经验排除的新动作决策，从而更快地脱离过去环境$e$下的最优解$\lambda^*$。
+    \item 回退平均动作：如果当前经验存储池中记录数量$|mem|$未达到阈值$mem\_thd$，那么智能体并非根据$\epsilon$-贪婪策略选择动作，而是直接选择由边着色算法得到的平均动作。
+        执行边着色方案一方面可以在DQN未收敛时为自组网提供一定的可靠通信能力，另一方面也可以在训练初期通过次优的平均策略快速积累有效经验，从而加速收敛。
+    \item 学习率退火：智能体使用余弦退火策略来代替固定学习率或者等比衰减等简单的学习率退火，如\autoref{ch3MAC_eq_annealing}所示\cite{loshchilovSGDRStochasticGradient2017}。
+        学习率$\alpha$将在每个episode内根据时间步$t$依次经历缓慢下降、快速下降、缓慢下降，并在降低至最小值$\alpha_{\min}$后迅速热重启至最大值$\alpha_{\max}$。
+        余弦学习率退火可以使智能体在加快收敛的同时避免陷入局部最优点，此外还可以有效减少训练初期网络参数的震荡。
+        \begin{equation}
+            \label{ch3MAC_eq_annealing}
+            \alpha(t) = \alpha_{\min} + \frac{1}{2} \left( \alpha_{\max} - \alpha_{\min} \right) \left( 1+\cos\frac{t}{T}\pi \right)
+            .
+        \end{equation}
+\end{enumerate}

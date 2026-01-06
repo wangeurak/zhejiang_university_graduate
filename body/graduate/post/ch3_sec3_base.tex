@@ -1,0 +1,113 @@
+GC-MAC协议通过引入图着色理论，在完全避免全向信道广播、信道预留握手以及随机争用冲突的情况下，为分布式定向网络下的时隙调度提供了一种可行的次优策略。
+其核心是对网络中的定向链路划分为$C$个不同颜色的分组，要求分组的结果使得每个节点的所有邻接链路颜色均不同，并按照链路的颜色对应TDMA时帧中的时隙序号进行分配。
+此外，链路分组应使用尽可能少的颜色，以减少TDMA时帧中的时隙总数，提高时隙调度的效率。
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{边着色问题与解法}
+\end{itemize}
+
+GC-MAC中的链路分组其实就是对图$G=(v,E)$的边着色问题，即使用尽可能少的颜色对$E$中的边进行染色，保证每个顶点$v$的所有邻接边颜色各不相同的同时使用尽可能少的颜色数量$C$。
+对于图$G$而言，边着色需要的最少颜色数量定义为图的边色数$\chi(G)=C_{\min}$。
+可以证明，对于一个简单无向图而言，其边色数的取值只可能是图的度或者是度再加一\cite{raoDesigningProofVizings1990}，也即$\chi(G)$的上界和下届满足：$\Delta(G) \leq C_{\min} \leq \Delta(G)+1$。
+
+然而，边着色问题被证明是一个非确定多项式完全问题，求解其最优解至少需要指数时间复杂度的算法，为此，\parencite{misraConstructiveProofVizings1992}的作者提出了一种确定性的次优解法：Misra \& Gries算法。
+该算法是目前已知计算边着色的最快算法，其时间复杂度为$O(|E||V|)$，能在多项式时间内找到给定无向图$G=(V,E)$的一种“几乎最优”边着色方案，其最多使用$\Delta(G)+1$种颜色，即使用的颜色数量至多比最优解多一：$\chi(G) \leq C \leq \Delta(G)+1$。
+
+Misra \& Gries算法使用两个数据结构，扇（Fan）和路径（Path）。
+对于图$G$中顶点$u,v \in V$之间的边$(u,v) \in E$，用$c(u,v)$来表示这条边所使用的颜色。
+若对$\forall v_i \in V , \ \forall (u,v_i) \in E$，都有$c(u,v_i)\neq c$，则称颜色$c$对于顶点$u$未使用。
+由此定义数据结构扇，顶点$u$的一个扇定义为满足如下条件的顶点序列，记为$F[1:k]$：
+\begin{enumerate}
+    \item 序列$F[1:k]$中的每一个顶点$F[i]$都是$u$的邻居。
+    \item 边$(F[1],u)$未着色，其余扇边均着色（定义边$(F[i],u)$为扇边）。
+    \item 边$(F[i+1],u)$的颜色对$F[i]$未使用，其中$1 \leq i<k$。
+\end{enumerate}
+
+对于给定顶点$u$的一个扇$F[1:k]$，定义扇的旋转操作如下，其中由于扇边$(F[i+1],u)$的颜色对$F[i]$未使用，因此扇的旋转不会使得边着色方案失效：
+\begin{enumerate}
+    \item 令$c(F[i],u)=c(F[i+1],u)$，其中$1 \leq i<k$。
+    \item 令边$(F[k],u)$取消着色。
+\end{enumerate}
+
+而后定义数据结构路径，$cd_u$定义为经过顶点$u$且只由$c$、$d$两种颜色的边所组成的最大路径。
+很显然对于给定的两种颜色，每个顶点仅存一条这样的最大的路径。
+对于给定的路径$cd_u$，路径的翻转操作定义为将路径上颜色为$c$的边染成颜色$d$，颜色为$d$的边染成颜色$c$。
+路径的翻转同样不会改变边着色方案的有效性：对于路径中间的顶点，翻转只是互换了两条邻接边的颜色；路径两端的顶点则会“释放”出一种新的颜色，例如原先使用了$c$而未使用$d$，翻转后变为使用了$d$而未使用$c$。
+
+基于上述定义数据结构以及相关操作，便可构造Misra \& Gries边着色算法的具体实现，其对于任意给定的无向图$G=(V,E)$输入，可以返回边着色后的颜色拓扑矩阵，算法伪代码可见于\autoref{ch3Mac_alg_gcp}。
+\begin{algorithm}[htb]
+    \songti \zihao{5}
+    \floatname{algorithm}{算法}
+    \renewcommand{\algorithmicrequire}{\textbf{输入:}}
+    \renewcommand{\algorithmicensure}{\textbf{输出:}}
+    \caption{Misra \& Gries边着色算法}
+    \label{ch3Mac_alg_gcp}
+    \begin{algorithmic}[1]
+        \REQUIRE $G=(V,E)$：拓扑图
+        \ENSURE $G_c$：图$G$边着色后的拓扑矩阵
+        \STATE 初始化拓扑矩阵 $G_c \leftarrow \bm{O}_N$
+        \WHILE{$\exists (u,v) \in E$ \textbf{and} $G_c[u][v]=0$}
+            \STATE $k \leftarrow 1$, \ $fan[1] \leftarrow v$, \ $path[1] \leftarrow u$
+            \FOR{\textbf{each} $x \in \{ x|(u,x) \in E $ \textbf{and} $G_c[u][x]>0\}$}
+                \IF{颜色$G_c[u][x]$对$fan.{\rm end}$未使用}
+                    \STATE $fan \leftarrow fan + x$
+                    \STATE $k \leftarrow k+1$
+                \ENDIF
+            \ENDFOR
+            \STATE 找到最小的颜色$c$和$d$，满足$c$对$u$未使用、$d$对$fan.{\rm end}$未使用
+            \FOR{\textbf{each} $x \in \{ x|x \in V$ \textbf{and} $G_c[x][path.{\rm end}]\in\{c,d\}\}$}
+                \STATE $path \leftarrow path + x$
+            \ENDFOR
+            \STATE 交换$path$中记录于$G_c$的链路颜色$c$和$d$ （翻转路径）
+            \WHILE{$i = 1:k-1$ \textbf{and} 颜色$d$对$fan[i]$未使用}
+                \STATE $G_c[u][fan[i]] \leftarrow G_c[u][fan[i+1]]$ （旋转扇）
+            \ENDWHILE
+            \STATE $G_c[u][fan[i]] \leftarrow d$
+        \ENDWHILE
+        \RETURN $G_c$
+    \end{algorithmic}
+\end{algorithm}
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{基于图着色的MAC协议}
+\end{itemize}
+
+基于上述边着色的计算结果，GC-MAC协议根据颜色序号作为时隙顺序对节点间链路的数据传输进行TDMA调度，其超帧结构如\autoref{ch3MAC_fig_GCframe}所示。
+GC-MAC协议在TDMA时帧两两之间插入保护间隔，一方面用于避免前后时帧间的信号干扰，另一方面用于完成节点间的时间同步。
+每个GC-MAC时帧则由$C$个TDMA时隙组成，分别分配给$C$种不同颜色的链路。
+由于边着色保证每个节点的邻接链路颜色各不相同，在时隙$c$中每个节点至多只和一个邻居存在该颜色的链路；
+再利用定向天线的窄波束特性，所有颜色$c$的链路就可以同时进行数据传输而不发生碰撞，同时也提升了网络的空分复用增益。
+每个TDMA时隙又分为两个最小时隙，分别用于链路上两个方向的数据传输，从而无需节点抉择在时隙中处于传输或监听状态，就可以避免一对邻居都选择发送或接收导致的冲突。
+因此，GC-MAC协议通过引入图着色理论，无需全向广播和随机争用，就可以实现冲突避免的定向TDMA数据接入。
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.55\paperwidth]{./ch3_mac/img_frameGC.pdf}
+    \caption{GC-MAC协议的TDMA超帧结构}
+    \label{ch3MAC_fig_GCframe}
+\end{figure}
+
+以\autoref{ch3MAC_fig_scene}和\autoref{ch3MAC_fig_GCframe}中所示的情况为例，当前时隙序号$c$代表的颜色为绿色，网络内所有绿色的链路可以同时通信，例如节点$i$和$j$之间的邻接链路。
+在TDMA时隙$c$中，对于链路$(i,j)$（其中$i < j$），协议规定先由地址更小的节点$i$在第一个时隙发送数据包（DATA），节点$j$在收到DATA后回复一个ACK；
+随后二者在第二个时隙中交换传输方向，由节点$j$发送DATA，节点$i$回复ACK。
+若节点在自身的发送时隙中没有待传输业务，该时隙仍会被保留，收发节点进行空白DATA交互，以保证时帧的完整性。
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{GC-MAC协议的弊端}
+\end{itemize}
+
+正如在前一节的系统建模中所述，定向自组网中的链路流量分布$\bm{p}$通常不是平均分布的，各链路上的业务负载占比可能差异巨大。
+而GC-MAC协议的TDMA调度策略，将时帧中的所有时隙平均分配给了所有颜色的链路，这在任务驱动场景下对高流量负载的链路是不公平的。
+为此，本文提出了一种在GC-MAC方案基础上使用CRL优化的接入策略，节点通过感知流量分布来自适应地调整时帧中的时隙分配。

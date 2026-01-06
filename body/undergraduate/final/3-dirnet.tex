@@ -1,0 +1,430 @@
+\newpage
+
+\section{全向辅助的定向组网方案实现}
+\label{finalDirnet}
+
+本节在\autoref{finalSystem}理论分析的基础上，介绍组网方案的具体实现。
+全向辅助的定向组网整体流程如\autoref{dirnetSystem}所示，主要分为全向组网和定向组网两个阶段。
+节点开机后，首先进入全向组网进行时基同步，当网络完成时隙级别的时间同步后构建全向网络拓扑，并在此基础上进行定向波束对准。
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.65\paperwidth]{dirnet/dirnet_sys.pdf}
+    \caption{全向辅助的定向组网方案流程}
+    \label{dirnetSystem}
+\end{figure}
+
+其中全向组网部分的实现复用了实验室已经完成的同步组网算法，此处仅对其算法流程进行说明。
+定向组网部分则首先对HDND算法进行了理论推导，并复现了基于节点同步的Slotted HDND算法，进而在其基础上提出了具备或不具备GNSS信息辅助的优化方案，以降低定向组网的时间消耗。
+
+
+\subsection{时间同步与全向拓扑建立}
+
+\subsubsection{时基同步}
+
+时基同步由簇头节点发起，其时序图如\autoref{dirnetTOD}所示。
+网络启动后，最先启动的节点将作为簇头节点组织全向同步，簇头通过在信令信道上广播基准时钟TOD帧，其他节点在收到由簇头发送的TOD帧后自动成为非簇头节点。
+由于多个节点可能在相近的时间内一起开机，并且TOD帧存在传输延迟，出于避免竞争簇头冲突的考虑，一般令$ID$为0的节点自动成为簇头。
+为确保其他节点能够完整接收TOD帧，通常将在多（4）个频点连续广播$n$次，之后簇头节点将进入等待状态。
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.75\paperwidth]{dirnet/dirnet_tod.pdf}
+    \caption{全向组网时基同步时序图}
+    \label{dirnetTOD}
+\end{figure}
+
+非簇头节点一旦接收到簇头广播的TOD帧，就将自身时钟与基准时钟锁定，以完成时隙级别的对准。
+同时，根据接收时间与基准时钟的差值，计算自身相对簇头的跳数，在对应的时隙回复TOD帧。
+若其他节点未收到簇头TOD帧，或回复TOD帧发生碰撞延时，导致簇头等待超时，那么将周期重复“广播-等待”的过程，直到收到其他节点的回复。
+簇头一旦接收到某一节点的回复，就一直处于等待监听状态，直至规划的同步结束时间。
+最终所有节点将在同一时隙完成时间同步，进行组网的后续阶段。
+
+由于此时所有节点的时钟都与簇头锁定，可再次发送TOD帧进行测距，通过数据包接收的时间和写入包内的发送时间戳，就可计算得收发节点间的距离。
+距离信息既可用于定向组网阶段筛选潜在邻居，也可以在当前时基同步的基础上，通过估算传播时延来进行更精确的时间同步（本研究不涉及此部分）。
+
+
+\subsubsection{全向网络建立}
+
+完成同步后，全网在节点共享相同的时基，将在同一时隙开始网络建立。
+节点之间按次序互相广播在线节点列表，其过程包括在线节点信息的汇聚和发放。
+所有节点根据自身相对簇头的跳数规划时隙，从最大跳数的节点处开始，在信令信道广播组网帧。
+其他节点在收到组网消息后，更新本地在线节点列表，并依次在对应的时隙广播组网消息。
+不断重复上述过程，在线节点信息将向上汇聚至簇头节点。
+当簇头节点收集全网在线节点信息之后，再将在线节点列表按照跳数发放给其他节点，最终所有节点都知晓全网在线节点，从而完成全向组网。
+
+在发布组网帧的同时，若节点具有GNSS信息，可以在数据包中添加自身的位置信息，以辅助后续组网阶段。
+考虑到实际GNSS一般采用地心笛卡尔坐标系$(x,y,z)$（以地心为原点建立三维直角坐标系），需要将其与经纬度海拔坐标系$(lat,lon,alt)$（更适于进行OPNET仿真）进行转换,
+两种坐标系互相换算的公式如下（其中$R$为地球半径）：
+\begin{equation}
+    \label{xyz2lla}
+    \left\{
+        \begin{aligned}
+            x &= (R+alt) \cdot \cos(lat) \cdot \cos(lon)  \\
+            y &= (R+alt) \cdot \cos(lat) \cdot \sin(lon)  \\
+            z &= (R+alt) \cdot \sin(lat)  \\
+        \end{aligned}
+    \right.
+    \ \ \Longleftrightarrow \ \
+    \left\{
+        \begin{aligned}
+            lat &= \frac{\sqrt{x^2+y^2}}{\cos(lat)} - R  \\
+            lon &= \arctan\left( \frac{y}{x} \right)  \\
+            alt &= \arctan\left( \frac{z}{\sqrt{x^2+y^2}} \right)  \\
+        \end{aligned}
+    \right.
+\end{equation}
+
+在具备GNSS信息的情况下，当节点获取其他节点的位置信息后，可以直接计算自身与邻居节点之间甚至全网所有节点间的距离，而非依赖同步测距结果。
+本设计假定所有节点位于同一海拔高度，而节点分布范围的尺度远小于地球半径，因此可以认为所有节点近似处于同一平面上。
+不妨以该平面为XOY平面建立三维直角坐标系$(x',y',z')$，那么距离可由下式计算：
+\begin{equation}
+    \label{distance}
+    \begin{aligned}
+        & \left\{
+            \begin{aligned}
+                d_{x'} &=  \Delta(lon) \cdot (111 \ {\rm km}) \cdot \cos(lat)  \\
+                d_{y'} &= \Delta(lat) \cdot (111 \ {\rm km})  \\
+                d_{z'} &= \Delta(alt) \approx 0  \\
+            \end{aligned}
+        \right.
+    % \Rightarrow & \ d = \sqrt{d_{x'}^2 + d_{y'}^2 + d_{z'}^2} \approx \sqrt{d_{x'}^2 + d_{y'}^2}
+    \ \Rightarrow \
+    \end{aligned}
+    \begin{aligned}
+        d &= \sqrt{d_{x'}^2 + d_{y'}^2 + d_{z'}^2}  \\
+        &\approx \sqrt{d_{x'}^2 + d_{y'}^2}  \\
+    \end{aligned}
+\end{equation}
+
+
+\subsection{定向波束扫描对准}
+\label{finalDirnetDirnet}
+
+\subsubsection{定向天线设计}
+
+通过Matlab设置相控阵的阵元数量和排列分布，调整定向天线的各项参数。
+将Matlab的仿真输出结果进行增益归一化和角度采样量化，使其符合OPNET的天线模型接口，最终得到定向天线方向图如\autoref{dirnetAntenna}所示，
+其部分参数取值整理如下表\ref{dirnetAntParam}：
+
+\begin{figure}[!htbp] 
+    \begin{minipage}{0.5\textwidth} 
+        \centering
+        \includegraphics[width=0.3\paperwidth]{dirnet/dirnet_antenna.pdf}
+        \caption{定向天线增益方向图}
+        \label{dirnetAntenna}
+    \end{minipage} 
+    \begin{minipage}{0.5\textwidth} 
+        \centering
+        \captionof{table}{定向天线模型参数}
+        \label{dirnetAntParam}
+        \begin{tabular}{|>{\songti \zihao{5}}c|>{\songti \zihao{5}}c|}
+            \hline
+            \textbf{参数}  &  \textbf{值}  \\
+            \hline
+            天线增益$G_{\rm main}$  &  $\approx 30 \ {\rm dB}$  \\
+            \hline
+            $3 \ {\rm dB}$波束宽度$\theta_{\rm main}$  &  $\approx 13^{\circ}$  \\
+            \hline
+            第一旁瓣增益$G_{\rm side}$  &  $\leq 15 \ {\rm dB}$  \\
+            \hline
+            旁瓣抑制比SLSR  &  $\geq 15 \ {\rm dB}$  \\
+            \hline
+        \end{tabular}
+    \end{minipage}
+\end{figure}
+
+
+\subsubsection{HDND算法}
+
+如前文\autoref{finalSystemAlign}所述，波束对准过程在本研究中可被简化为一个空间交会问题，即收发双方的波束能否在扫描中发生重合。
+HDND（Hungting-based Directinal Neghbor Discovery）算法是一种确定性的定向天线邻居发现算法，其实现无需任何先验信息和节点同步，仅凭定向信道就可完成分布式节点的波束对准\cite{wangDirectionalNeighborDiscovery2021}。
+算法首先为每个节点分配状态码序列，安排节点处于发送或接收状态。
+处于发送状态时，节点天线一边旋转波束方向一边发射对准帧ALIGN，之后等待周围接受模式节点返回的ACK（ALIGN中包含发送节点地址）；
+处于接收状态时，节点天线一边旋转波束方向一边等待监听ALIGN，接收ALIGN后回复ACK（ACK中包含收发节点地址）。
+当所有节点结束所有状态序列码安排的状态后，完成全网定向波束对准，下将对HDND算法的实现与可行性作详细说明。
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{空间交会}
+\end{itemize}
+
+当两个状态为一收一发的节点进行扫描时，波束宽度和扫描速度需要满足一定条件才能确保两侧天线的波束完成空间交会。
+令收发天线的主瓣宽度分别为$\theta_{\rm T}$和$\theta_{\rm R}$，发送端和接收端的扫描角速度分别为$\omega_{\rm T}$和$\omega_{\rm R}$，且令收发两侧速度的最简分数比值为$\omega_{\rm T}/\omega_{\rm R} = p/q$。
+% \begin{equation}
+%     \label{eqHDNDpq}
+%     , \ \  {\rm s.t.} \ \  \left\{ p,q \in \mathbb{Z}^+ , \  p\neq q, \ {\rm and} \  \gcd(p,q)=1 \right\}
+% \end{equation}
+% 
+由于收发节点对称，可以将视角放在接收端而不失一般性，当发送节点的波束（\autoref{dirnetSector1}中的白色扇区）开始接触收发节点连线时，开始在接收端一侧产生扇区（\autoref{dirnetSector1}中的斜线扇区），
+当发送节点的波束离开连线时结束，可以得到每个斜线扇区的宽度$\theta_{\rm s}$为：
+\begin{equation}
+    \label{eqHDNDthetaS}
+    \theta_{\rm s} =  \omega_{\rm R} \frac{\theta_{\rm T}}{\omega_{\rm T}} = \frac{p}{q} \theta_{\rm T}
+\end{equation}
+
+这样的扇区共有$q$个，且在圆周上均匀分布，因此斜线扇区间的空白扇区宽度$\theta_{\rm b}$为：
+\begin{equation}
+    \label{eqHDNDthetaB}
+    \theta_{\rm b} = \frac{1}{q} \left( 2\pi - q\theta_{\rm s} \right) = \frac{2\pi - p\theta_{\rm T}}{q}
+\end{equation}
+
+那么只要保证接收天线的波束（\autoref{dirnetSector1}中的灰色扇区）能和这$q$个斜线扇区存在重合，就可以在发送端的$q$周（接收端的$p$周）扫描内发现邻居，也即接收天线的波束宽度小于空白扇区的宽度：
+\begin{equation}
+    \label{eqHDNDthetaRB}
+    \theta_{\rm R} < \theta_{\rm b} \  \Longrightarrow \  p\theta_{\rm T} + q\theta_{\rm R} > 2\pi
+\end{equation}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.6\paperwidth]{dirnet/dirnet_sector.pdf}
+    \caption{空间交会扇区重叠过程}
+    \label{dirnetSector1}
+\end{figure}
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{邻居发现}
+\end{itemize}
+
+由于ALIGN以及ACK的传输需要时间，那么收发天线波束的重叠时间不能太短，这就对波束重叠区域$\Theta_{\rm m}$提出除了要求。
+同样着眼于接收端，且不失一般性，可以假定$p\theta_{\rm T} > q\theta_{\rm R}$，此时有$\theta_{\rm R}<\theta_{\rm b}$。
+收发波束的重叠区域就是接收天线波束与斜线扇区的重叠角度，而重叠角度完全取决于天线扫描的随机起始位置，因此重叠区域$\Theta_{\rm m}$满足随机分布，包含以下三种情况（其中$\Phi = p\theta_{\rm T} + q\theta_{\rm R} - 2\pi$）：
+\begin{enumerate}
+    \item 接收天线波束完全被斜线扇区覆盖：
+    \begin{equation}
+        \label{eqHDNDsectorPDF1}
+        \left\{
+            \begin{aligned}
+                &\Theta_{\rm m}^{(1)} = \theta_{\rm R}  \\
+                &P_1 = q(\theta_{\rm s} - \theta_{\rm R})/2\pi = (p\theta_{\rm T} - q\theta_{\rm R})/2\pi  \\
+            \end{aligned}
+        \right.
+    \end{equation}
+    \item 接收天线波束只与一个斜线扇区部分重叠：
+    \begin{equation}
+        \label{eqHDNDsectorPDF2}
+        \left\{
+            \begin{aligned}
+                % &\Theta_{\rm m}^{(2)} \sim \mathcal{U} \left( \theta_{\rm R} - \theta_{\rm b},\theta_{\rm R} \right) = \mathcal{U} \left( \dfrac{p\theta_{\rm T} +q\theta_{\rm R}-2\pi}{q},\theta_{\rm R} \right)  \\
+                &\Theta_{\rm m}^{(2)} \sim \mathcal{U} \left( \theta_{\rm R} - \theta_{\rm b},\theta_{\rm R} \right) = \mathcal{U} \left( \Phi/q,\theta_{\rm R} \right)  \\
+                &P_2 = 1-P_1-P_3 = (4\pi - 2p\theta_{\rm T})/2\pi  \\
+            \end{aligned}
+        \right.
+    \end{equation}
+    \item 接收天线波束同时与两个斜线扇区部分重叠：
+    \begin{equation}
+        \label{eqHDNDsectorPDF3}
+        \left\{
+            \begin{aligned}
+                % &\Theta_{\rm m}^{(3)} \sim \mathcal{U} \left( \dfrac{p\theta_{\rm T} +q\theta_{\rm R}-2\pi}{2q},\dfrac{p\theta_{\rm T} +q\theta_{\rm R}-2\pi}{q} \right)  \\
+                &\Theta_{\rm m}^{(3)} \sim \mathcal{U} \left( \Phi/2q, \Phi/q \right)  \\
+                &P_3 = q(\theta_{\rm R} - \theta_{\rm b})/2\pi = (p\theta_{\rm T}+q\theta_{\rm R}-2\pi)/2\pi  \\
+            \end{aligned}
+        \right.
+    \end{equation}
+\end{enumerate}
+
+由此可以得到重叠区域分布$\Theta_{\rm m}=P_1\Theta_{\rm m}^{(1)}+P_2\Theta_{\rm m}^{(2)}+P_3\Theta_{\rm m}^{(3)}$，其概率密度函数为：
+\begin{equation}
+    \label{eqHDNDsectorPDF}
+    f_{\Theta_{\rm m}}(\theta_{\rm m}) = 
+    \left\{
+        \begin{aligned}
+            &\dfrac{p\theta_{\rm T}-q\theta_{\rm R}}{2\pi},  & \theta_{\rm m}=\theta_{\rm R}  \\
+            % &\dfrac{q}{\pi}, & \dfrac{p\theta_{\rm T} +q\theta_{\rm R}-2\pi}{2q} \leq \theta_{\rm m} < \theta_{\rm R}  \\
+            &\dfrac{q}{\pi}, & \Phi/2q \leq \theta_{\rm m} < \theta_{\rm R}  \\
+        \end{aligned}
+    \right.
+\end{equation}
+
+定义握手时间$\tau$，表示从发送节点发送ALIGN到接收ACK总共需要的时间。
+定义重叠持续时间$\mathcal{T} = \Theta_{\rm m}/\omega_{\rm R}$，很明显时段$\tau$的开始时刻在$\mathcal{T}$开始后的$\tau$之前（因为节点每开始发送ALIGN后都将等待时间$\tau$）。
+因此发现邻居这一事件$S$发生的概率与握手时间$\tau$的关系在$\mathcal{T}$给定的条件下满足：
+\begin{equation}
+    \label{eqHDNDtimeP}
+    P_{\tau}(S|\mathcal{T}=t) = 
+    \left\{
+        \begin{aligned}
+            & 0,  &  t \leq \tau  \\
+            & t/\tau - 1,  &  \tau < t < 2\tau  \\
+            & 1,  &  t \geq 2\tau  \\
+        \end{aligned}
+    \right.
+\end{equation}
+
+定义握手角宽$\theta_{\rm th}=\omega_{\rm R}\tau$，上式可改写为事件$S$发生的概率与重叠区域$\Theta_{\rm m}$在重叠时间$\mathcal{T}$给定的条件下的关系：
+\begin{equation}
+    \label{eqHDNDthetaP}
+    P_{\theta_{\rm th}}(S|\Theta_{\rm m}=\theta_{\rm m}) =
+    \left\{
+        \begin{aligned}
+            & 0,  &  \theta_{\rm m} \leq \theta_{\rm th}  \\
+            & \theta_{\rm m}/\theta_{\rm th} - 1,  &  \theta_{\rm th} < \theta_{\rm m} < 2\theta_{\rm th}  \\
+            & 1,  &  \theta_{\rm th} \geq 2\theta_{\rm m}  \\
+        \end{aligned}
+    \right.
+\end{equation}
+
+进而可以得到成功发现邻居事件$S$发生的概率与重叠区域$\Theta_{\rm m}$的关系：
+\begin{equation}
+    \label{eqHDNDSP}
+    \begin{aligned}
+        P_{\theta_{\rm th}}(S) &= \int_{\frac{p\theta_{\rm T} +q\theta_{\rm R}-2\pi}{2q}}^{\theta_{\rm R}} P_{\theta_{\rm th}}(S|\Theta_{\rm m}=\theta_{\rm m})f_{\Theta_{\rm m}}(\theta_{\rm m}) \ {\rm d}\theta_{\rm m}  \\
+        & =
+        \left\{
+            \begin{aligned}
+                & 0, & \theta_{\rm th} > \theta_{\rm R}  \\
+                & \frac{q\theta_{\rm th}^2 - q\theta_{\rm R}\theta_{\rm th} + p\theta_{\rm T}\theta_{\rm R} - p\theta_{\rm T}\theta_{\rm th}}{2\pi\theta_{\rm th}}, & \frac{\theta_{\rm R}}{2} < \theta_{\rm th} < \theta_{\rm R}  \\
+                & \frac{p\theta_{\rm T} + q\theta_{\rm R} - 3q\theta_{\rm th}}{2\pi}, & \frac{\Phi}{2q} < \theta_{\rm th} < \frac{\theta_{\rm R}}{2}  \\
+                & \frac{p\theta_{\rm T} + q\theta_{\rm R} - \pi -2q\theta_{\rm th}}{2\pi} - \frac{\Phi^2}{8q\pi\theta_{\rm th}}, & \frac{\Phi}{4q} < \theta_{\rm th} < \frac{\Phi}{2q}  \\
+                & 1, & \theta_{\rm th} < \frac{\Phi}{4q}
+            \end{aligned}
+        \right.
+    \end{aligned}
+\end{equation}
+
+只要使$P_{\theta_{\rm th}}(S)=1$成立（$\theta_{\rm th} < \Phi/4q$），就可以确保两个节点在发送端的$q$周扫描内完成波束对准，也即要求握手时间满足
+$\tau < (p\theta_{\rm T} + q\theta_{\rm R} - 2\pi) / 4q\omega_{\rm R}$。
+% \begin{equation}
+%     \label{eqHDNDtau}
+%     \theta_{\rm th} < \frac{\Phi}{4q} \  \Longrightarrow \  \tau < \frac{p\theta_{\rm T} + q\theta_{\rm R} - 2\pi}{4q\omega_{\rm R}}
+% \end{equation}
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{节点状态码}
+\end{itemize}
+
+对于多节点场景，需要考虑如何安排哪些节点在何时处于什么状态，以使得任意两个节点都能完成上述的邻居发现过程。
+一种可行的办法是节点按照$ID$顺序轮询处于发送状态，其他节点都处于接收状态，这种方案让几乎所有节点同时处于接收模式，会严重浪费时间。
+另一种方案是随机让每个节点处于接收或发送状态，这样或许在平均意义上性能尚可，但是随机性使得算法很难收敛，在最差情况下时间开销可能趋于无穷。
+
+HDND算法提出了一种通过状态序列码来控制节点状态的方案，为每一个节点分配一个二进制码串，每一位状态码控制一个状态（也即后文提到的一个对准轮次）。
+每个状态的时间长度为$\frac{2\pi}{\omega_{\rm T}/q}$，以保证一个状态内发送节点（状态码为1）能完成可以完成$q$周扫描，接收节点（状态码为0）能完成$p$周扫描。
+那么只要每两个节点之间在序列结束之前，有一次0和1的匹配，就可以保证这全网节点完成波束对准。
+
+由于节点之间未完成时间同步，因此不同节点的每个状态起始时刻未必对齐，因此仅使用节点$ID$进行编码不足以保证节点间的状态匹配。
+可以证明，若在长度为$l_0$节点二进制$ID$的前后各添加长度为$l_1$的全0序列以及长度为$l_2$的全1序列，只要令$l_1+l_2>l_0$（序列总长度$L=l_0+l_1+l_2 \geq 2l_0+1$），即使节点状态未对齐，也可以保证两个节点的状态码序列间有至少一次0和1的匹配\cite{bianMaximizingRendezvousDiversity2013}。
+此时$l_0= \lceil \log_{2}{N_0} \rceil$，可以取$L = 2l_0+1 = 2\lceil \log_{2}{N_0} \rceil+1$，而轮询策略的等效状态码序列长度至少为$N_0$，可见当节点规模$N_0 \geq 7$时，HDND算法性能都更有优势。
+
+
+\subsubsection{基于HDND的定向组网优化算法}
+
+在本设计的场景中，节点已经预先完成了时间同步和全向信道网络的建立，并且节点在组网阶段能获取GNSS信息辅助，因此可在原始HDND算法的基础上进行如下三方面的优化。
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{基于同步的时隙HDND}
+\end{itemize}
+
+由于在全向组网阶段，节点之间已经完成了时基同步，因此在确定状态码序列时相较于原始HDND算法，可做出如下改进：
+\begin{enumerate}
+    \item 每个节点的状态起始时刻已对齐，状态码序列无需额外增加全0序列和全1序列。
+    \item 考虑节点密集的场景，存在多个节点向同一节点发送ALIGN（或回复ACK）而引发碰撞的情况，因此在二进制$ID$之后增加其反码以提高组网方案的鲁棒性，此时节点$i$状态码为
+        $state\_code(i)=\left\{ {\rm dec2bin}(ID_i), \sim {\rm dec2bin}(ID_i) \right\}$。
+    \item 在常规10轮的波束扫描之后，可能仍然存在节点未完成波束对准，此时将为剩余未完成定向组网的节点各自安排补缺轮次，每一轮对准中只有该节点处于发送状态，其余节点处于接收状态。
+    \item 同时考虑节点丢失的情况，可能引发无止尽的轮次补缺，因此至多只为每个节点安排一轮补缺，仍未对准的节点可作为迟入网节点（本研究不涉及迟入网）。
+\end{enumerate}
+
+这种HDND算法在时间同步下的优化应用本文称之为时隙HDND（Slotted HDND），其对准轮次数量为$L=2\lceil \log_{2}{N_0} \rceil+N_{\rm s} \leq 10+N_{\rm s}$（本研究的节点数$N_0 \leq 32$），其中$N_{\rm s}$为需要轮次补缺的节点数目。
+此时节点收发状态的安排可见\autoref{dirnetStatecode}，此例中取节点数为8，且节点1和4需要进行轮次补缺。
+图中黑色方块表示状态码为1（发送状态），白色方块表示状态码为0（接收状态），共计$2\log_{2}{8}+2=8$个轮次。
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.55\paperwidth]{dirnet/dirnet_statecode.pdf}
+    \caption{节点收发状态轮次安排示例}
+    \label{dirnetStatecode}
+\end{figure}
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{全向信道辅助的轮次结束机制}
+\end{itemize}
+
+由于节点在组网阶段具备全向信道，因此可以将全向信道作为信令信道，节点以TDMA轮询的方式交互控制指令以加速波束对准过程，从而建立以下的轮次提前结束机制：
+\begin{enumerate}
+    \item 节点通过全向同步测距或GNSS信息（若有GNSS辅助）可以获取与全网所有节点的距离，进而筛选出需要进行对准的邻居列表。
+    \item 节点不只计算自己的状态码序列，还需要计算出所有节点的状态码，以便节点筛选在当前状态有哪些节点与自己状态是收发匹配的。
+    \item 非簇头节点在进行扫描的过程中，每个定向对准时隙结束后，都要检查是否与本状态匹配的邻居节点完成对准/与所有邻居节点完成对准；并且在下一次轮到TDMA时隙时通过全向信道广播上报，以告知簇头节点是否本轮次对准完成/组网完成。
+    \item 簇头节点同样需要检查自身的对准状态，并通过全向接收其他节点的对准情况，同时维护两个列表，用于记录已经完成本轮次对准/定向组网的节点；若所有节点均完成本轮次对准/定向组网，则在下一次轮到TDMA时广播提前结束指令。
+    \item 节点若接收到簇头广播的本轮次对准结束指令，则在当前时隙结束时直接进入下一对准轮次；若接收到组网完成指令，则提前结束组网阶段，开始快速路由。
+\end{enumerate}
+
+结合上述轮次结束机制后的定向组网过程如\autoref{dirnetStatecode}所示，其中“进行发送/接收状态波束对准”的具体内容将在介绍基于GNSS的算法优化时一并说明。
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.7\paperwidth]{dirnet/dirnet_HDNDnoGNSS.pdf}
+    \caption{全向信道辅助的HDND优化算法流程}
+    \label{dirnetStatecode}
+\end{figure}
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{基于GNSS位置信息的算法优化}
+\end{itemize}
+
+通过全向信道收集和下发节点对准情况，固然可以在一定程度上加速组网过程，但是由于对准是在邻居节点方位未知的情况下通过盲扫描进行的，其性能还存在提升的空间。
+在不引入GNSS位置信息辅助的情况下，每一轮对准的盲扫描过程可描述如下：
+\begin{enumerate}
+    \item 收发节点的波束切换步进相同，均设置为$6^{\circ}$。
+    \item 收发节点的波束切换速率不同，发送节点在每个定向对准时隙（每一次发送ALIGN与等待ACK）都会切换一次波束，扫描一周需要$360^{\circ}/6^{\circ}=60$个定向时隙；
+    接收节点则要等待发送节点扫描一整周后再切换一次波束，以确保扫描了所有波束对，其扫描一周需要$60 \times 60=3600$个定向时隙。
+    \item 在每一个轮次（状态）中，发送节点需要扫描60周（3600次波束切换），接收节点需要扫描1周（60次波束切换），每个轮次共需要3600个定向时隙。
+    \item 在每一个定向时隙中，收发节点首先进行波束切换（接收节点需要的话），之后发送节点发送ALIGN并等待ACK，接收节点则等待ALIGN并回复ACK，
+    其中定向天线传输范围保证邻居节点间的ALIGN-ACK交互能在一个定向时隙内完成。
+\end{enumerate}
+
+本设计考虑节点在组网阶段可以获取GNSS信息，因此可以通过相对位置计算出定向波束的角度，进而直接预约对方在对应的波束方向进行对准，而不需要进行$360^{\circ}$的盲扫描。
+引入GNSS位置信息辅助后，可增加如下预约对准机制：
+\begin{enumerate}
+    \item 每个轮次开始时，所有节点先默认进行盲扫描。
+    \item 发送节点在轮到TDMA时隙时，若没有对准完成信息需要广播且未完成对准预约，则将自己在此轮次中收发状态匹配且还未对准的邻居节点作为潜在邻居表，写入RTS帧并广播，之后等待潜在邻居回复CTS帧。
+    \item 接收节点一旦收到自身的潜在邻居发送的RTS帧且其中的潜在邻居表包含自己，则将该邻居记录在本地的预约邻居表，预约表以节点$ID$顺序排列，且在每次回复CTS后清零；
+    在轮到TDMA时隙之前，接收节点都将持续监听，若接收到其他接收节点发出CTS，则检查该CTS所回复的节点是否在预约邻居表中，若在则将其删除；
+    当轮到TDMA时隙时，向预约邻居表中顺序最靠前的节点回复CTS帧。
+    \item 发送节点接收到潜在邻居回复的CTS帧，则认为收发节点完成对准预约，进入GNSS扫描模式；
+    考虑到定位误差，收发节点将在计算所得的方向以及相邻的两个波束方向进行$3 \times 3=9$次扫描，取功率最大的方向作为波束对准的结果。
+    \item GNSS扫描结束后，节点将回到盲扫描模式，并重复上述过程，直到本轮次结束或提前结束机制被触发。
+\end{enumerate}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.65\paperwidth]{dirnet/dirnet_potenNeigh.pdf}
+    \caption{节点预约对准示例}
+    \label{dirnetPotenNeigh}
+\end{figure}
+
+一个节点预约对准的例子如\autoref{dirnetPotenNeigh}所示，同样取节点数为8，此例中的网络节点0、1、2、3处于发送状态，4、5、6、7处于接收状态。
+且当前0的潜在邻居为4、5、7，1的潜在邻居为4、5、6，2的潜在邻居为4、7，3的潜在邻居为5、6。
+当发送节点依次发送完RTS帧后，节点4的预约邻居表为0、1、2，节点5的预约邻居表为0、1、3，节点6的预约邻居表为1、3，节点7的预约邻居表为0、2。
+节点4首先向0回复CTS，同时节点5和7从预约邻居表中删除0；
+节点5的预约表剩余1和3，向1回复CTS，同时节点6从预约邻居表中删除1；
+节点6的预约表剩余3，向3回复CTS；节点7的预约表剩余2，向2回复CTS。
+当节点完成本轮预约的GNSS对准后，更新潜在邻居列表，进行下一轮预约对准，分析过程同理。
+当然，仿真场景中节点数量更多，预约和回复的顺次也不会像示例中这么有序，情况分析也将复杂得多。
+
+综合上述所有算法和优化策略，最终可得到定向组网波束对准算法的状态机，如\autoref{dirnetState}所示。
+当全向组网结束后，节点已经组成同步的一跳全通网，所有节点将同时进入定向组网阶段，在Dir\_init状态完成初始信息交互。
+此后依据状态码分别进入收/发状态Align\_tx/Align\_rx，在收/发状态内运行轮次结束机制和预约对准机制。
+在完成常规10轮次（可能更少）对准后进入Halt状态，根据节点对准完成情况，确定进行轮次补齐还是进入快速路由。
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.75\paperwidth]{dirnet/dirnet_state.pdf}
+    \caption{定向组网优化算法状态机}
+    \label{dirnetState}
+\end{figure}

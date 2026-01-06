@@ -1,0 +1,244 @@
+\newpage
+
+\section{系统建模与理论分析}
+\label{finalSystem}
+
+本节将对针对本设计所研究的场景对象，进行系统模型的建立，并对相关问题进行理论分析。
+主要包括定向天线模型的建立，波束对准过程的建模分析，
+网络拓扑结构模型的图论基础，以及基于图色数问题的定向传输接入控制策略的理论抽象。
+
+
+\subsection{定向天线模型}
+
+由于毫米波在传播过程中的高路径损耗，通常需要利用天线阵列将功率约束在定向波束内，以提供高增益。
+根据结构和功能的不同，天线阵列主要可分为固定波束天线阵列、相控阵、数字阵列、混合天线阵列等\cite{xiaoAntennaArrayEnabled2022}。
+固定波束天线阵分为单波束天线阵和多波束天线阵，只能产生若干个固定方向的波束，其波束的数量和方向无法调整，波束转动依赖机械或电控转盘，成本较低但速度很慢。
+相控阵为每个天线元配备了移相器和衰减器，通过调整每个阵元的增益和相位，实现波束指向的快速切换，其波束赋形在射频域实现，因此称为模拟波束赋形。
+数字阵为每一个阵元引入了AD/DA模块，信号在基带完成波束赋形后再进入射频链路，因此称为数字波束赋形，相较于相控阵数字阵有更好的动态范围，但其功耗和成本也更高。
+混合阵列使用数字模拟混合的波束赋形，将包含$M \times N$个单元的阵列划分为$M$个数字信道，每个数字信道内部由$N$个模拟单元构成子阵列。
+混合天线阵能以较低的代价产生高增益的多波束，其性能和成本是相控阵和数字阵的折中。
+% \begin{enumerate}
+%     \item 固定波束天线阵列：固定波束天线阵只能产生若干个固定方向的波束，其波束的数量和方向无法调整，波束转动依赖机械或电控转盘，成本较低但速度很慢。
+%         固定波束阵列分为单波束天线阵和多波束天线阵，前者通常安装在地面，跟踪卫星和飞行器；后者则安装在卫星上，通过多个窄波束为不同区域的用户提供服务。
+%     \item 相控阵：相控阵为每个天线元配备了移相器和衰减器，通过调整每个阵元的增益和相位，实现波束指向的快速切换。
+%         其波束赋形在射频域实现，因此其对应的波束赋形技术称为模拟波束赋形。在雷达、无线通信等领域应用广泛。
+%     \item 数字阵列：与相控阵不同，数字阵为每一个阵元引入了AD/DA模块，信号在基带完成波束赋形后再进入射频链路，因此称为数字波束赋形。
+%         相较于相控阵，数字阵里更容易产生多波束，有更好的动态范围，但其功耗和成本也更高。
+%     \item 混合天线阵：混合阵列使用数字模拟混合的波束赋形，将包含$M \times N$个单元的阵列划分为$M$个数字信道，每个数字信道内部由$N$个模拟单元构成子阵列。
+%         能以较低的代价产生高增益的多波束，在性能和成本上是相控阵和数字阵的折中。
+% \end{enumerate}
+
+通过天线阵列波束赋形可以产生符合设计需求的定向天线，进而得到天线的方向图。
+一般认为定向天线的方向图关于垂直于面阵的轴线$360^{\circ}$对称（与在阵面上投影的二维角度$\varphi$无关），因此方向图仅与轴线夹角$\theta$有关：
+\begin{equation}
+    \label{eqAntGain}
+    g(\varphi,\theta) = 
+    \left\{
+        \begin{aligned}
+            & g(\theta), & |\theta|<180^{\circ}  \\
+            & 0, & {\rm otherwise}  \\
+        \end{aligned}
+    \right.
+\end{equation}
+
+其中增益的最大值与全向天线的增益之比为天线增益$G_{\rm main}$，该方向称为天线的主瓣方向。
+主瓣增益衰减$3 \ {\rm dB}$的角度范围$\theta_{\rm main}$称为天线主瓣的$3 \ {\rm dB}$波束宽度，主瓣增益与旁瓣最高增益$G_{\rm side}$的比值称为旁瓣抑制比（Side Lobe Suppression Ratio, SLSR）。
+此外，不论是转盘转动还是波束赋形技术，波束指向的切换都需要一定的时间，前者取决于电控或机械转盘转动的角速度，后者则由阵元调相引起的固定切换时延$\tau_{\rm sw}$。
+
+
+% \subsection{无线传输和波束对准模型}
+% \label{finalSystemAlign}
+
+% \subsubsection{无线信道传输模型}
+
+% 无线信道开放性和复杂性使得信号在传播过程中会受到多种干扰，路径损耗、周边物体的反射、收发信机的移动等因素都会引起衰落。
+% 信道衰落模型分为大尺度衰落和小尺度衰落，前者用于建模信道衰落的平均值，包括路径损耗和阴影衰落；
+% 后者则预测了衰落的短时变化，包括多径时延和多普勒频移\cite{rappaportWirelessCommunicationsPrinciples1996}：
+% \begin{enumerate}
+%     \item 路径损耗：路径损耗指电磁波在空间传播所产生的损耗，反映了宏观大尺度上信号强度变化的平均值，衰减值与收发信机间的距离满足对数变化
+%         $\overline{PL}(d)[{\rm dB}] = \overline{PL}(d_0)[{\rm dB}] + n \cdot \lg(d/d_0)$（其中$n$为路径损耗指数，$d_0$为参考距离）。
+%         % \begin{equation}
+%         %     \label{eqLoss1}
+%         %     \overline{PL}(d)[{\rm dB}] = \overline{PL}(d_0)[{\rm dB}] + n \cdot \lg \left( \frac{d}{d_0} \right)
+%         % \end{equation}
+%     \item 阴影衰落：当信号经过高大障碍物遮挡的电磁波阴影区时，强度中值会发生缓慢变化，其衰落特性满足对数正态分布$X_{\sigma} \sim \mathcal{N}(0,\sigma^2)$。
+%         % \begin{equation}
+%         %     \label{eqLoss2}
+%         %     PL(d)[{\rm dB}] = \overline{PL}(d)[{\rm dB}] + X_{\sigma}
+%         % \end{equation}
+%     \item 多径时延：无线信号在传播过程中经过周围物体的反射、折射，会产生多个不同时延相位、不同强度的多径子信号，而接收端接收的信号是这些多径信号之和。
+%     \item 多普勒频移：由于接收信机之间可能存在相对运动，由于多普勒效应，信号中的不同频谱分量就会发生多普勒频移和频谱扩展。
+% \end{enumerate}
+
+% 在OPNET仿真软件中，无线传输过程被建模为包含14个阶段的“无限管道”，分别为收信机组、传输时延、链路闭合、信道匹配、发送天线增益、传播时延、接收天线增益、收信机功率、背景噪声、干扰噪声、信噪比、误比特率、错误分配以及错误纠正\cite{liOPNETModelerWangLuoJianMoYuFangZhen2006}。
+% 其中前5个阶段由发信机完成，后9个阶段则在收信机处进行。
+% 在收信机组阶段，发信机将检查网络中所有收信机，根据传输距离等因素判断是否可进行通信，构建收信机组。
+% 在链路闭合和信道匹配阶段，将分别根据收发信机的地理位置以及传输速率、频带、调制方式判断数据包能否被接收。
+% 在传输时延、收发天线增益、传播时延、收信机功率、背景噪声、干扰噪声等阶段获取相关数值，并在信噪比和误比特率中计算所接收数据包的误码率。
+% 最终在错误分配和错误纠正阶段中决定数据包能否被正确接收。
+
+% 由于本设计场景定于在$3 \ {\rm km}$的高空，环境单一，且无人机群以类似的运动模式共同前进，因此可以忽略其他衰落类型，认为无线传输满足Friis公式\cite{rappaportWirelessCommunicationsPrinciples1996}：
+% \begin{equation}
+%     \label{eqFriis}
+%     % \left\{
+%     %     \begin{aligned}
+%     %         & P_{\rm r}(d) = P_{\rm t} \frac{G_{\rm t} G_{\rm r}}{L} \frac{\lambda^2}{(4\pi)^2} d^{-2} = P_{\rm t} \frac{G_{\rm t} G_{\rm r}}{L} \frac{(c/f)^2}{(4\pi)^2} d^{-2}  \\
+%     %         & P_{\rm r}(d)[{\rm dBm}] = P_{\rm t}[{\rm dBm}] + G_{\rm t}[{\rm dB}] + G_{\rm r}[{\rm dB}] + 20\lg\frac{c}{4\pi} - 20\lg f - 20\lg d  \\
+%     %     \end{aligned}
+%     % \right.
+%     P_{\rm r}(d) = P_{\rm t} \frac{G_{\rm t} G_{\rm r}}{L} \frac{\lambda^2}{(4\pi)^2} d^{-2} = P_{\rm t} \frac{G_{\rm t} G_{\rm r}}{L} \frac{(c/f)^2}{(4\pi)^2} d^{-2}
+% \end{equation}
+
+
+% \subsubsection{波束对准过程建模}
+\subsection{波束对准过程建模}
+\label{finalSystemAlign}
+
+由于多径时延等无线信道衰落的存在，严格意义上的定向波束对准并非简单的收发天线主瓣方向一致，而是要寻找到信道质量最优的收发波束对，其过程可建模如下\cite{liExploreEliminateOptimized2019}。
+取发送端和接收端的AoA（Angle of Arrival）阵元数量为$n_{\rm T}$和$n_{\rm R}$，
+波束赋形方向向量分别为$\mathbf{w} \in \mathbb{C}^{n_{\rm T}}$和$\mathbf{f} \in \mathbb{C}^{n_{\rm R}}$，
+而无线信道多径效应可等效为矩阵$\mathbf{H} \in \mathbb{C}^{n_{\rm R} \times n_{\rm T}}$。
+对于发送的训练序列$\mathbf{s}$，经过波束赋形和无线信道传输后，接收序列$\mathbf{y}$为：
+\begin{equation}
+    \label{eqRcv}
+        \mathbf{y} = \mathbf{f}^{\dagger} \left( \mathbf{H}\mathbf{w}\mathbf{s} + \mathbf{N} \right) = h\mathbf{s} + \mathbf{n}
+\end{equation}
+其中$\mathbf{N} \in \mathbb{C}^{n_{\rm R} \times n_{\rm T}}$为无线信道噪声矩阵，并且定义$\mathbf{n} = \mathbf{f}^{\dagger}\mathbf{N}$为接收噪声向量，$h=\mathbf{f}^{\dagger}\mathbf{H}\mathbf{w}$为波束信道增益。
+再对接收信号使用原始序列$\mathbf{s}$进行匹配滤波可以得到（其中$E_s = |\mathbf{s}|^2$为训练序列能量，$z$为噪声强度）：
+\begin{equation}
+    \label{eqFltmatch}
+        r = \mathbf{s}^{\dagger} \mathbf{y} = h\mathbf{s}^{\dagger}\mathbf{s} + \mathbf{s}^{\dagger}\mathbf{n} = hE_s + z
+\end{equation}
+
+此时接收信号的信噪比可表示为$SNR = \frac{E_s|h|^2}{|z|^2}$，那么波束对准就是要寻找使得信噪比最大的波束对$(\mathbf{w},\mathbf{f})$：
+\begin{equation}
+    \label{eqSNR}
+    (\mathbf{w}_{\rm opt},\mathbf{f}_{\rm opt}) = \mathop{\arg\max}\limits_{\mathbf{w},\mathbf{f}} \ \left( SNR=\frac{E_s|h|^2}{|z|^2} \right) \approx \mathop{\arg\max}\limits_{\mathbf{w},\mathbf{f}} \ (hE_s + z)
+\end{equation}
+
+由于本设计场景定于在$3 \ {\rm km}$的高空，环境单一，且无人机群以类似的运动模式共同前进，因此可以忽略其他衰落类型（阴影衰落、多径效应、多普勒频移等），认为无线传输满足Friis公式\cite{rappaportWirelessCommunicationsPrinciples1996}：
+\begin{equation}
+    \label{eqFriis}
+    % \left\{
+    %     \begin{aligned}
+    %         & P_{\rm r}(d) = P_{\rm t} \frac{G_{\rm t} G_{\rm r}}{L} \frac{\lambda^2}{(4\pi)^2} d^{-2} = P_{\rm t} \frac{G_{\rm t} G_{\rm r}}{L} \frac{(c/f)^2}{(4\pi)^2} d^{-2}  \\
+    %         & P_{\rm r}(d)[{\rm dBm}] = P_{\rm t}[{\rm dBm}] + G_{\rm t}[{\rm dB}] + G_{\rm r}[{\rm dB}] + 20\lg\frac{c}{4\pi} - 20\lg f - 20\lg d  \\
+    %     \end{aligned}
+    % \right.
+    P_{\rm r}(d) = P_{\rm t} \frac{G_{\rm t} G_{\rm r}}{L} \frac{\lambda^2}{(4\pi)^2} d^{-2} = P_{\rm t} \frac{G_{\rm t} G_{\rm r}}{L} \frac{(c/f)^2}{(4\pi)^2} d^{-2}
+\end{equation}
+
+% 由于本设计假定无线传输忽略复杂衰落模型，
+因此信道影响矩阵仅是以路径损耗$PL$为系数的单位阵$\mathbf{H} = PL^{-1} \cdot \mathbf{E}_{n_{\rm R} \times n_{\rm T}}$，
+若忽略该系数，接收序列为$\mathbf{y}=\mathbf{f}^{\dagger}\mathbf{w}\mathbf{s}+\mathbf{n}$，此时最优波束对即有：
+\begin{equation}
+    \label{eqWavepair}
+    (\mathbf{w}_{\rm opt},\mathbf{f}_{\rm opt}) \approx \mathop{\arg\max}\limits_{\mathbf{w},\mathbf{f}} \ \left( (\mathbf{f}^{\dagger}\mathbf{w})^2 \cdot E_s + \mathbf{s}^{\dagger}\mathbf{n} \right) = (\mathbf{w}_{\rm opt}, \alpha \cdot \mathbf{w}_{\rm opt})
+\end{equation}
+
+从\autoref{eqWavepair}中可见当收发两端的波束方向一致时信道质量最好，此时波束对准问题可以被简化为两侧天线的主瓣的扫描相遇问题，此问题的解决策略将在\autoref{finalDirnetDirnet}中详细说明。
+
+
+\subsection{基于图论的网络拓扑}
+
+本研究场景设置为海拔$3 \ {\rm km}$的高空存在$N_0$个相同且独立的分布式移动节点（$N_0 \leq 32$），每个节点$v_i$被分配一个唯一不重复的编号$ID$（$0 \leq ID_i < N_0$）作为地址，用于区分网络内的不同节点。
+节点配备全向天线和2个定向天线，且全定向信道可独立运作，节点支持配套的网络层、MAC协议和收发信机，能够自主完成组网、路由、数据传输等功能。
+此外，节点在初始组网阶段可以获取自身的GNSS位置信息，定位精度将随着节点移动而降低，甚至最终失去位置信息。
+
+将网络中的所有节点抽象为点$v_i \in V$，将邻居节点之间的通信链路抽象为边$e=(v_i,v_j) \in E$，从而构建网络拓扑图$G=(V,E)$\cite{yanFeiXingZiZuWangZhongJiYuRongCuoDeTuoBuKongZhiSuanFaYanJiu2019}。
+节点$v_i$的邻居集合即与其有边连通的点集，也就是在天线传输范围内的一跳可达节点集合${\rm Neigh}(v_i)$。
+% \begin{equation}
+%     \label{eqNeigh}
+%     {\rm Neigh}(v_i) = \left\{ v_j|(v_i,v_j) \in E \right\}
+% \end{equation}
+对于网络中的每个节点$v_i$，将其一跳邻居节点数量即为节点的度$d(v_i)=|{\rm Neigh}(v_i)|$。
+将所有节点度的平均值称为网络的节点密度$D_{\rm mean}$，反映了在图论拓扑意义上节点的集中程度（而非物理空间上的节点分布密度），常用于衡量网络的连通程度：
+\begin{equation}
+    \label{eqNodedim}
+    D_{\rm mean} = \frac{\sum\limits_{v_i \in V} d(v_i)}{|V|}
+\end{equation}
+
+% 若图中的所有节点之间存在通信转发链路（即任意点$v_i$和$v_j$之间有连通路径），则认为网络拓扑图$G$是连通的:
+% \begin{equation}
+%     \label{eqFinalConnect}
+%     \forall v_i,v_j \in V, \ \ \exists \{p_i\} \subseteq V , \ \ v_i \leftrightarrow p_1 \leftrightarrow p_2 \leftrightarrow \cdots \leftrightarrow p_n \leftrightarrow v_j 
+% \end{equation}
+
+对于网络拓扑图$G=(V,E)$，若不存在大小为$k-1$的点集$V^{\prime}$，使得去除该点集及其所关联的边集$E^{\prime}$后的拓扑图$G=(V-V^{\prime},E-E^{\prime})$不连通，则称$G$是$k$-连通的。
+特别地，若去除某个节点$u$后就会使得$G$不连通，那么图就是1-连通的，称$u$为全局割点。
+节点$u$是非割点的等价定义为，$u$的任意两个邻居节点$v_i$和$v_j$之间存在不经过$u$的连通路径：
+\begin{equation}
+    \label{eqFinalConnectCut}
+    \forall v_i,v_j \in {\rm Neigh}(u), \ \ \exists \{p_i \neq u \} \subseteq V , \ \ v_i \leftrightarrow p_1 \leftrightarrow p_2 \leftrightarrow \cdots \leftrightarrow p_n \leftrightarrow v_j 
+\end{equation}
+
+
+\subsection{定向传输接入策略的图色数抽象}
+\label{finalSystemGCP}
+
+\subsubsection{常见自组网接入协议}
+
+媒体接入控制层位于网络层和物理层之间，负责将上层业务封装成帧，并将其送至下层接口，以保证数据传输的正常进行。
+为了解决数据传输中可能出现的差错，MAC协议需要将物理信道资源对网络内用户进行分配，或是对不同用户的信道占用情况进行监听，以减少数据帧碰撞的发生。
+根据接入控制策略不同，常用的MAC协议可分为固定分配协议和基于竞争的协议两大类\cite{yangLiYongChuanBoShiYanBingFaChuanShuDeShuiShengTongXinWangLuoMACXieYiYanJiu2019}。
+固定分配协议将无线信道资源按照预设的规则静态分配给网络中的不同用户，包括时分多址（Time Division Multiple Access, TDMA）、频分多址（Frequency Division Multiple Access, FDMA）、码分多址（Code Division Multiple Access, CDMA）和空分多址（Space Division Multiple Access, SDMA）等。
+上述协议分别在时间、频率、编码和空间四个维度为不同节点分配资源，使得节点能在不发生冲突的情况下共同访问其他维度的资源。
+% TDMA协议以帧为单位划分时间轴，并将每个帧划分为若干个时隙，每个节点分配一个时隙，节点只能在自己的时隙内发送数据。
+% FDMA协议则是对频谱资源进行分配，为每个节点分配一个频点，节点只能在自己的频点信道上发送数据。
+% CDMA协议为每个节点设计不同的编码方式，利用不同码序列之间的不相关特性使得节点能访问所有时间和频率资源。
+% SDMA协议则在空间域进行资源分配，利用天线阵列产生多个波束，不同节点间的通信可以使用互不相交的空间区域，使得节点能利用相同的时隙、频点和编码资源。
+
+基于竞争的协议可分为随机接入协议和基于握手的协议，前者的典型代表是ALOHA协议，后者则包括CSMA/CD（Carrier Sense Multiple Access with Collision Detection）、CSMA/CA（CSMA with Collision Avoid）等协议。
+ALOHA协议不对节点做任何调度，当节点有业务需要发送时就进行数据传输，数据收发以DATA-ACK握手的方式进行，若ACK等待超时将重传数据包。
+CSMA/CD协议则在随机接入的基础上引入了载波侦听和碰撞检测，仅当信道空闲时才会发送数据。节点在发送过程中将继续监听信道，若监听到信道繁忙则终止发送，进行二进制指数退避后再重新发送。
+CSMA/CA在CSMA/CD的基础上实现了碰撞避免，节点在发送数据前监听到信道空闲后，仍需要随机等待一段时间，以避免多个节点同时检测到空闲一起发送数据。
+同时在进行DATA-ACK握手之前进行RTS-CTS预约握手，使得其他节点处于静默状态，以减少碰撞的发生。
+
+
+\subsubsection{定向数据接入与图着色问题}
+
+由于定向移动自组网的复杂性，使用一般的MAC协议往往无法很好地适配场景。
+% TDMA协议要求节点间维持高度时间同步，控制开销过大；FDMA、CDMA协议则对物理层有额外的设计要求，会导致不必要的工作量；
+% 单纯使用基于竞争的协议则会由于节点的移动性，使得数据包重传和节点退避频繁发生，导致资源浪费。
+以上提到的大部分MAC协议均无法利用定向天线的空间增益，而SDMA协议虽然可以实现空间分集和复用，但其要求天线能同时产生多个互不干扰的窄波束，目前实验室无法提供对应的仿真平台和硬件实物。
+考虑到每个节点仅配备两个单波束的定向天线，可以对图$G=(V,E)$中的边进行染色，使得每个节点与其他节点的链路颜色各不相同。
+每个节点为不同颜色的边分配天线，使节点可以同时与多个节点进行通信而不发生冲突；若节点的邻居数量超过2（天线数量），则需要进行拓扑剪枝和时分连通。
+
+由此可以把定向网络的数据传输协议抽象为一个节点边染色的问题，也即图着色问题（Graph Coloring Proble, GCP）。
+GCP问题是最著名的NP-完全问题之一，不存在多项式时间的算法解，一般指对图的顶点进行着色，因此也称为顶着色问题，其问题描述如下\cite{bollobasGraphTheoryIntroductory1979}：
+\begin{enumerate}
+    \item 给定无向图$G=(V,E)$，其中$V$为顶点集合，$E$为边集合；
+    \item 将点集$V$划分为$k$个组，每个组之间没有相邻的顶点；
+    \item 使用尽可能小的$k$值。
+\end{enumerate}
+
+GCP问题希望用尽量少的颜色为图的顶点进行染色，使两个相邻节点的颜色不同，该着色所需要的最少颜色数量称为图$G$图（顶）色数，记为$\chi(G)$或$\gamma(G)$。
+很明显，平凡图$G=(1,0)$的图色数$\chi(G)=1$，而$n$阶完全图（所有$n$个节点两两之间互为邻居）则有$\chi(G)=n$。
+使用$k$种颜色对图$G$进行着色的可行方案数是一个关于$k$的多项式，称为$G$的色多项式$P(G,k)$，那么顶色数也可以定义为使得该多项式大于零的最小$k$值：
+\begin{equation}
+    \label{eqColorPoly}
+    \chi(G) = \min\limits_{k} \left\{ k: P(G,k)>0 \right\}
+\end{equation}
+
+将图$G$中由两两相邻的顶点所构成的集合称为团，其中最大团中的顶点数称为图$G$的团数$\omega(G)$。
+很明显只要每个团内部实现着色，整个图也完成着色，因此顶色数小于最大团内的顶点数，即：
+\begin{equation}
+    \label{eqClique}
+    \chi(G) \geq \omega(G)
+\end{equation}
+
+由图$G$中两两不相邻的顶点所构成的集合称为独立集，其中最大独立集的顶点数称为图的独立数$\alpha(G)$。
+显然独立集中的顶点均可以取相同的颜色，因此顶色数就是独立集的数量，而独立集的个数满足：
+\begin{equation}
+    \label{eqIndep}
+    \frac{|E|}{\alpha(G)} \leq \chi(G) \leq |E| - \alpha(G) + 1
+\end{equation}
+
+与顶着色问题相对，将边集$E$分组染色，使得具有公共顶点的边不能使用相同颜色，即为边着色问题。
+对图$G=(V,E)$进行边着色需要的最少颜色数量称为图的边色数，用$\chi'(G)$表示，且Vizing定理明确指出了边色数的上界和下界。
+根据Vizing定理，对于简单无向图$G = (V,E)$，其边色数满足（其中$\Delta(G) = \max\limits_{v_i \in V} d(v_i)$为图中节点的最大度）\cite{molloyGraphColouringProbabilistic2002,raoDesigningProofVizing1990}：
+\begin{equation}
+    \label{Vizing}
+    \Delta(G) \leq \chi'(G) \leq \Delta(G)+1
+\end{equation}
+由此可知边色数$\chi'(G)$是节点最大度$\Delta(G)$或$\Delta(G)+1$，而Vizing定理的合理性以及基于该定理的边着色算法实现将在\autoref{finalRouteGCP}中具体阐述。

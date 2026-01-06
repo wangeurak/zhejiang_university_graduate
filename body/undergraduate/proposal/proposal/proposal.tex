@@ -1,0 +1,15 @@
+\cleardoublepage
+\chapter{开题报告}
+
+\inputbody{proposal/proposal/background}
+\inputbody{proposal/proposal/content}
+\inputbody{proposal/proposal/plan}
+
+\newpage
+\begingroup
+    \linespreadsingle{}
+    \hyphenpenalty=5000 %断词阈值， 值越大越不容易出现断词
+    \tolerance=500  %丑度， 10000为最大无溢出盒子， 参考the texbook 第6章
+    \hbadness=100   %如果丑度超过hbadness这一阀值， 那么就会发出警告
+    \printbibliography[title={参考文献}]
+\endgroup

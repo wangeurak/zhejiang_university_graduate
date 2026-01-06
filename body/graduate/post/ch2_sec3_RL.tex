@@ -1,0 +1,121 @@
+\subsection{强化学习理论}
+\label{ch2_sec3_subsec1}
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.35\paperwidth]{./ch2_theory/img_RL.pdf}
+    \caption{强化学习简化模型}
+    \label{ch2Theory_fig_RL}
+\end{figure}
+
+强化学习是一种在线训练的机器学习算法，智能体通过与环境交互来学习最大化回报的行为策略\cite{suttonReinforcementLearningIntroduction2018}。
+强化学习通常使用MDP进行建模，基于经验四元组$(s,a,r,s')$，简化模型如\autoref{ch2Theory_fig_RL}所示。
+对于当前时刻$t$，智能体首先观测环境状态$s_t$，根据策略$\pi(a|s)$选择动作$a_t$；
+环境则根据当前状态$s_t$和智能体动作$a_t$反馈奖励值$r_t$，状态也相应转移至$s'_t$，作为下一时刻的环境状态$s_{t+1}$。
+其中，强化学习使用的主要模型要素定义如下\cite{dingIntroductionReinforcementLearning2020}：
+\begin{enumerate}
+    \item 状态$S$：$t$时刻的环境状态$S_t$是状态集合$\mathcal{S}$中的一个取值。
+    \item 动作$A$：智能体在$t$时刻采取的动作$A_t$是动作集合$\mathcal{A}$中的一个取值。
+    \item 奖励值$R$：智能体在$t$时刻执行动作$A_t$后得到的奖励值$R_t$，由环境根据状态$S_t$在$t+1$时刻延迟给出，本质是由状态和动作映射的函数$R:\mathcal{S}\times\mathcal{A}\rightarrow\mathbb{R}$。
+    \item 策略$\pi$：智能体在状态$S_t$下采取动作$A_t$的条件概率$\pi(a|s)=P(A_t=a|S_t=s)$。
+    \item 状态转移模型$P$：环境状态由于智能体的动作$A_t$从$S_t$转移至$S_{t+1}$的概率$P(S_{t+1}=s'|S_t=s,A_t=a)$，也即条件概率分布$P_{ss'}^{a}:\mathcal{S}\times\mathcal{A}\rightarrow\mathbb{P}(\mathcal{S})$。
+\end{enumerate}
+
+基于以上概念，强化学习定义了状态价值函数$V_{\pi}(s)$，其表示智能体在状态$s$下执行策略$\pi$后所能获得的期望回报。
+显然价值函数不仅取决于当前状态$S_t$下获得奖励值$R_t$，还与后续状态改变后的奖励有关，因此通常表示为求和期望的形式：
+\begin{equation}
+    \label{ch2Theory_eq_RLv}
+    V_{\pi}(s) = \mathbb{E}_{\pi} \left( R_{t} + \gamma R_{t+1} + \gamma^2 R_{t+2} + \cdots |S_t=s \right) % = \mathbb{E}_{\pi} \left( \sum_{h=0}^{\infty}\gamma^{h}R_{t+h} \Bigg| S_t = s \right)
+    ,
+\end{equation}
+其中，$\gamma$为奖励的折扣因子，取值范围为$[0,1]$，表示了后续状态的奖励值占价值函数的权重随时间的衰减程度。
+特别地，若$\gamma=0$，有$V_{\pi}(s) = \mathbb{E}_{\pi} \left( R_{t}|S_t=s \right)$，此时价值函数只由当前时刻的奖励值$R_{t}$决定，即每一步决策只考虑当前的局部最优。
+
+在MDP模型下，可以认为环境具有马尔可夫性，其后续状态仅取决于当前状态，而与过去的状态无关。
+此时$V_{\pi}$可以表示成递归形式，也即状态价值函数的贝尔曼方程：
+\begin{equation}
+    \label{ch2Theory_eq_RLvBell}
+    \begin{aligned}
+        V_{\pi}(s) & = \mathbb{E}_{\pi} \left( R_{t} + \gamma \left( R_{t+1} + \gamma R_{t+2} + \cdots \right) | S_t=s \right) \\
+        & = \mathbb{E}_{\pi} \left( R_{t} + \gamma \mathbb{E}_{\pi} \left( R_{t+1} + \gamma R_{t+2} + \cdots |S_{t+1}=s' \right) | S_t=s \right) \\
+        & = \mathbb{E}_{\pi} \left( R_{t} + \gamma V_{\pi}(s') | S_t=s \right) . \\
+    \end{aligned}
+\end{equation}
+
+智能体的学习目标就是寻找最大化价值函数的最优策略$\pi^{*} = \arg\max_{\pi} V_{\pi}(s)$，也即解贝尔曼方程，常用方法包括动态规划法、蒙特卡罗法、时序差分法等。
+其中动态规划法需要获取环境模型并回溯所有状态，蒙特卡罗法则要求采样完整的状态序列，这在现实任务中往往非常困难。
+因此大多数算法还是基于时序差分法进行迭代计算，例如代表性的算法Q学习和深度Q网络（Deep Q-Network，DQN）。
+
+
+\subsection{深度Q网络算法原理}
+\label{ch2_sec3_subsec2}
+
+Q学习是一种基于价值的使用时序差分法的强化学习算法，智能体不直接计算策略$\pi$，而是通过在交互过程中最大化$Q$值来隐式地获得最优策略\cite{watkinsQlearning1992}。
+首先定义动作价值函数$Q_{\pi}(s,a)$，其代表智能体在状态$s$下根据策略$\pi$采取动作$a$后所能获得的期望回报，同样在MDP模型下，可以写成如下递归形式的动作价值函数的贝尔曼方程：
+\begin{equation}
+    \label{ch2Theory_eq_RLQBell}
+    \begin{aligned}
+        Q_{\pi}(s,a) & = \mathbb{E}_{\pi} \left( R_{t} + \gamma \left( R_{t+1} + \gamma R_{t+2} + \cdots \right) | S_t=s,A_t=a \right) \\
+        & = \mathbb{E}_{\pi} \left( R_{t} + \gamma Q_{\pi}(s',a') | S_t=s,A_t=a \right) . \\
+    \end{aligned}
+\end{equation}
+
+令$R_s^a$表示在状态$s$下采取动作$a$后所能获得即时奖励值期望，通过条件概率和全概率公式，容易将\autoref{ch2Theory_eq_RLvBell}和\autoref{ch2Theory_eq_RLQBell}整理为如下递推关系：
+\begin{equation}
+    \label{ch2Theory_eq_RLBell}
+    \left\{
+    \begin{aligned}
+        V_{\pi}(s) & = \sum_{a\in\mathcal{A}} \pi(s|a)Q_{\pi}(s,a) , \\
+        Q_{\pi}(s,a) & = R_s^a + \gamma\sum_{s'\in\mathcal{S}} P_{ss'}^a V_{\pi}(s') . \\
+    \end{aligned}
+    \right.
+\end{equation}
+
+为了便于求解，Q学习采用贪婪策略，即每次决策只考虑使得$Q_{\pi}$最大的动作：$a = \arg\max_{a\in\mathcal{A}} Q_{\pi}(s,a)$。
+此时可以近似将$Q_{\pi}$和$V_{\pi}$“解耦”，进而将\autoref{ch2Theory_eq_RLBell}所示的价值函数的贝尔曼方程改写为如下最优化形式：
+\begin{equation}
+    \label{ch2Theory_eq_QBell}
+    \left\{
+    \begin{aligned}
+        V_{\pi^*}(s) & = \max_{a\in\mathcal{A}} Q_{\pi^*}(s,a) , \\
+        Q_{\pi^*}(s,a) & = R_s^a + \gamma\sum_{s'\in\mathcal{S}} P_{ss'}^a \max_{a'\in\mathcal{A}} Q_{\pi^*}(s',a') . \\
+    \end{aligned}
+    \right.
+\end{equation}
+
+Q学习维护一个$Q$值表格，其中$Q(s,a)$存储了智能体基于过去的学习交互，对最优动作价值函数$Q_{\pi^*}(s,a)$的估计，并使用时序差分法迭代计算直至收敛\cite{watkinsQlearning1992}：
+\begin{equation}
+    \label{ch2Theory_eq_QL}
+    Q(s_t,a_t) \leftarrow Q(s_t,a_t) + \alpha \big( r_t + \gamma\max_{a_{t+1}} Q(s_{t+1},a_{t+1}) - Q(s_t,a_t) \big)
+    .
+\end{equation}
+
+尽管Q学习算法可以不对环境模型和智能体策略进行显示建模优化，仅通过迭代更新$Q$值表格，使智能体最终收敛于最优策略$\pi^*$。
+但是其求解过程需要存储以状态-动作对$(s,a)$为下标的二维离散表格，并对表格进行搜索计算，但对于一个实际问题，动作和状态空间的维度可能很高（甚至连续），此时计算复杂度将难以接受。
+一种可行的办法是使用核函数$Q(s,a)$来代替$Q$值表格，例如线性核、指数核、高斯核等。
+然而，复杂场景下的价值函数往往也很难由核函数简单拟合，因此深度神经网络逐渐被用于逼近$Q$值分布函数，例如DRL中的DQN算法\cite{hasseltDeepReinforcementLearning2016}。
+
+DQN在Q学习的基础上引入两个神经网络，验证Q网络和目标Q网络来代替$Q$值表格，其分别使用参数$\theta$和$\theta'$来拟合价值函数\cite{tampuuMultiagentCooperationCompetition2017}。
+在DQN中，$Q$值的计算不再如\autoref{ch2Theory_eq_QL}通过时序差分实现，而是使用目标Q网络$\theta'$来计算目标$targetQ$，
+并通过随机梯度下降法（Stochastic Gradient Descent，SGD）最小化损失函数$\mathcal{L}(\theta)$来更新验证Q网络$\theta$，进而再更新目标Q网络$\theta'$：
+\begin{equation}
+    \label{ch2Theory_eq_DQN}
+    \left\{
+    \begin{aligned}
+        & targetQ(s,a) = r + \gamma\max_{a'}Q(s',a';\theta') , \\
+        & \mathcal{L}(\theta) = \mathbb{E}_{\mathcal{B}} \big[ {\left( targetQ(s,a) - Q(s,a;\theta) \right)}^2 \big] . \\
+    \end{aligned}
+    \right.
+\end{equation}
+
+为了提升算法的学习效果和收敛稳定性，DQN在训练过程中采取以下改进机制：
+\begin{enumerate}
+    \item $\epsilon$-贪婪策略：每次训练智能体都会以探索率$\epsilon\in(0,1)$的概率采取一个随机动作，而非直接选择使$Q$值最大的动作，避免训练初期陷入局部最优。
+        同时随着训练的进行，智能体的决策会逐渐接近最优解，因此$\epsilon$会随着训练逐渐减小以加速收敛。
+    \item 经验放回：智能体将每次训练的经验四元组放入存储池$mem$，SGD优化时随机从$mem$中抽取一个mini-batch作为数据集$\mathcal{B}$更新参数。
+        相较于直接使用过去时间的样本，经验放回可以降低数据间的时间相关性，提高训练的优化效果。
+    \item 延迟更新：智能体每过$D$轮训练才会将验证Q网络的参数$\theta$更新给目标Q网络$\theta'$，而目标Q网络的最终参数也是DQN训练的输出结果。
+        这是因为在训练中需要使用目标Q网络计算目标$Q$值，如果其参数$\theta'$频繁变动，网络的训练过程也将随之波动难以收敛，而通过延迟更新就可以有效提升收敛的稳定性。
+\end{enumerate}
+
+总体而言，DQN算法在Q学习的基础上引入深度学习来代替合$Q$值表格，并使用上述机制优化智能体的学习过程，最后通过SGD最小化损失函数来更新网络参数，从而可以解决复杂且实际的优化问题，例如多节点自组网中的资源调度和路径规划。

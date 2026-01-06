@@ -1,0 +1,60 @@
+\subsection{生成式强化学习原理}
+\label{ch2_sec4_subsec2}
+
+作为一种不依赖模型的机器学习算法，强化学习需要预设某个奖励函数（代价函数），智能体通过在与环境交互中最大化回报（最小化代价）来获得最优的策略。
+但很多时候难以人为设计一个合适的代价函数，使其满足代价越小则策略更好的要求，逆强化学习（Inverse Reinforcement Learning，IRL）则尝试解决这个问题。
+
+区别于RL，IRL不直接设计奖励函数来评判策略，而是通过一些先验的专家数据隐式地学习出一个代价函数$c(s,a)\in\mathcal{C}$，再将其用于后续的智能体策略优化\cite{ziebartMaximumEntropyInverse2008}。
+具体而言，IRL通过求解以下优化问题，在函数集$\mathcal{C}:\mathcal{S}\times\mathcal{A}\rightarrow\mathbb{R}$上寻找一个合适的代价函数：
+\vspace{-0.5cm} %
+\begin{equation}
+    \label{ch2Theory_eq_IRLopt}
+    c^* = \max_{c\in\mathcal{C}} \left\{ \min_{\pi\in\Pi} \Big\{ -H(\pi) + \mathbb{E}_{\pi}\left( c(s,a) \right) \Big\} - \mathbb{E}_{\pi_{\rm E}}\left( c(s,a) \right) \right\}
+    ,
+\end{equation}
+其中，$\mathbb{E}_{\pi}(\cdot)$表示在不同策略$\pi\in\Pi$下的求和期望，因此代价期望在形式上与RL的价值回报类似，如\autoref{ch2Theory_eq_IRLec}所示；
+$\mathbb{E}_{\pi_{\rm E}}(\cdot)$则表示数据采样来自专家策略$\pi_{\rm E}\in\Pi_{\rm E}$；
+而$H(\pi)=\mathbb{E}_{\pi}\left( -\log\pi(a|s) \right)$为策略概率的因果熵，其形式同样是$\gamma$衰减的求和期望\cite{zhouInfiniteTimeHorizon2018}。
+\begin{equation}
+    \label{ch2Theory_eq_IRLec}
+    \mathbb{E}_{\pi}\left( c(s,a) \right) = \mathbb{E}_{\pi}\left( c(s_t,a_t) + \gamma c(s_{t+1},a_{t+1}) + \gamma^2 c(s_{t+2},a_{t+2}) + \cdots \right)
+    .
+\end{equation}
+
+从而，上述优化结果将倾向于使专家策略获得更少代价、测试策略获得更多代价，再将其用于RL训练，智能体通过最小化$c^*(s,a)$得到趋于专家策略$\pi_{\rm E}$的最优策略$\pi^*$。
+
+而为了避免先IRL再RL的冗余训练，GAIL尝试在IRL中引入模仿和对抗学习，将离线优化$c(s,a)$和在线学习$\pi$两阶段融合，提出了可离线训练的生成式强化学习框架，从而降低RL的训练开销\cite{hoGenerativeAdversarialImitation2016}。
+GAIL使用一个生成器（Ganerator）根据当前策略$\pi$产生测试数据$(s,a)$，并借助判别器（Discriminator）根据当前参数$\omega$计算代价$D_{\omega}(s,a)$，衡量样本数据与专家数据的差异。
+一方面，判别器通过最大化代价来提升对测试数据和专家数据的区分能力；另一方面，生成器从判别器处获取代价，通过最小化代价使生成策略更接近专家策略。
+在两个神经网络的互相监督和对抗中，最终生成策略$\pi$和判别代价$D_{\omega}$都将趋于更优化，其中生成器网络可使用任何RL模型，例如DQN算法。
+
+首先，为了避免IRL中对代价函数的过拟合，GAIL结合恒正则化和指示正则化\cite{syedApprenticeshipLearningUsing2008,abbeelApprenticeshipLearningInverse2004}，设计了一个正则化函数$\psi(x)$用于映射代价函数：
+\begin{equation}
+    \label{ch2Theory_eq_GAILpsi}
+    \psi(c) = 
+    \left\{
+    \begin{aligned}
+        & \mathbb{E}_{\pi_{\rm E}}\left[ g(c(s,a)) \right] & x < 0 \\
+        & +\infty & \mathrm{otherwise} \\
+    \end{aligned}
+    \right.
+    , \ \mathrm{where} \ 
+    g(x)=
+    \left\{
+    \begin{aligned}
+        & -x-\log(1-\mathrm{e}^x) & x < 0 \\
+        & +\infty & \mathrm{otherwise} \\
+    \end{aligned}
+    \right.
+    .
+\end{equation}
+
+GAIL进一步指出，正则化后的最优代价函数$\psi^*(x)$，其对于生成策略和专家策略的最大差异，应当在如下期望代价的上确界中取到\cite{hoGenerativeAdversarialImitation2016}：
+\begin{equation}
+    \label{ch2Theory_eq_GAILopt}
+    \psi^*(\pi - \pi_E) = \sup_{D\in(0,1)} \Big\{ \mathbb{E}_{\pi}\left[ \log(D(s,a)) \right] + \mathbb{E}_{\pi_{\rm E}}\left[ \log(1 - D(s,a)) \right] \Big\}
+    .
+\end{equation}
+
+那么通过SGD最大化\autoref{ch2Theory_eq_GAILopt}来迭代更新判别器网络的参数$\omega$，就可以完成对$D_{\omega}$的优化。
+同时，判别器将每次训练计算得到的$D$输出给生成器，将其作为代价函数$c(s,a) = \log D(s,a)$，用于智能体策略的优化。

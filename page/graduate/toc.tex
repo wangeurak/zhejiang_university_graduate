@@ -1,0 +1,22 @@
+% 图目录 & 表目录
+\begingroup
+    \renewcommand*{\addvspace}[1]{}
+    \cleardoublepage
+    \phantomsection
+    \marklof
+    \listoffigures
+
+    \cleardoublepage
+    \phantomsection
+    \marklot
+    \listoftables
+\endgroup
+
+% 缩写表
+\inputmypage{abbreviation}
+
+% 目录
+\phantomsection
+\cleardoublepage
+\markloc
+\tableofcontents

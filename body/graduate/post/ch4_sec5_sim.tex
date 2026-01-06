@@ -1,0 +1,171 @@
+\subsection{仿真设置与说明}
+\label{ch4_sec5_sub1}
+
+与MAC仿真类似，路由协议的验证同样选择OPNET作为仿真平台进行系统级仿真，并基于PyTorch实现GAIL-DQN框架进行离线模型训练。
+整个仿真系统的工作过程分为两个阶段，离线训练和在线计算。
+离线训练阶段中，在OPNET侧完成定向组网并运行MAC协议，在PyTorch侧完成训练初始化；
+OPNET侧以时间步为单位生成网络切片，统计节点状态和全局链路度量矩阵并输入PyTorch；
+PyTorch侧进行模型训练并返回动作，OPNET将之作为路由表运行一个时间步的数据通信。
+对于在线计算阶段，每个节点运行GRL-TR协议，在OPNET侧进行数据通信和流量感知，同时进行定向波束跟踪和周期为$T_{\rm maint}$的邻居发现；
+在每个时间步中，节点分布式地将状态输入PyTorch侧，使用DQN模型实时更新路由表。
+
+路由协议的网络参数配置与MAC协议仿真基本一致，同样在5 km$\times$5 km的空间范围中随机放置5-100个节点，其他仿真场景设置可见于\autoref{ch3MAC_tab_param}，在此不多做赘述。
+本文选择DAODV\cite{huDirectionalRoutingProtocols2008}、DOLSR\cite{alshabtatLowLatencyRouting2011}、QTAR\cite{arafatQLearningBasedTopologyAwareRouting2022}、ARdeep\cite{liuARdeepAdaptiveReliable2020}、AR-GAIL\cite{liuARGAILAdaptiveRouting2022}等路由算法作为基线方案，
+其中DAODV、DOLSR作为传统方案，通过比较可以展示使用强化学习辅助的路由协议在泛洪广播方面所节约的开销。
+而与在线训练的QTAR算法对比，可以体现引入GAIL的离线训练、在线计算方案在路由实时更新方面的效率。
+最后与同样离线预训练模型的ARdeep、AR-GAIL方案对比，可以体现GRL-TR协议在考虑拥塞避免和定向邻居维护后的性能提升。
+
+
+\subsection{仿真结果与分析}
+\label{ch4_sec5_sub2}
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{算法开销和收敛性分析}
+\end{itemize}
+
+首先对文中所介绍的主要协议的路由开销进行分析，除了\autoref{ch4Route_eq_delay3}中的泛洪和维护开销外，对于使用智能化算法的路由方案还需要考虑模型训练和在线决策的开销，不同协议路由计算各环节的开销对比结果如\autoref{ch4Route_tab_overhead}所示。
+DAODV和DOLSR作为传统按需驱动和表驱动路由协议的代表，其主要开销分别在于路由建立泛洪和全网信息广播，时间复杂度均为$O\left( L \cdot k^2 \right)$，其中$L$为最大转发跳数。
+而QGrid、QGeo和QTAR等智能化方案仅使用部分邻居信息就可以完成路由计算，无需全网信息广播，本质上是用在线训练来代替路由泛洪和维护。
+ARdeep和AR-GAIL通过离线训练模型，将训练转移到自组网运行之前，降低在线路由计算的时间。
+本文所提出的GRL-TR则在AR-GAIL的基础上改进了邻居发现策略，进一步改善邻居间链路维护的算法复杂度。
+
+\begin{table}[htb]
+    \centering
+    \caption{不同协议的路由计算开销}
+    \label{ch4Route_tab_overhead}
+    \begin{tabular}{|>{\songti \zihao{5}}c|>{\songti \zihao{5}}c|>{\songti \zihao{5}}c|>{\songti \zihao{5}}c|>{\songti \zihao{5}}c|}
+        \hline
+        \textbf{协议} & \textbf{离线训练开销} & \textbf{泛洪开销} & \textbf{维护开销} & \textbf{在线计算开销} \\
+        \hline
+        DAODV & 无 & $O\left( L \cdot k^2 \right)$ & $O\left( k^2 \right)$ & 无 \\
+        \hline
+        DOLSR & 无 & 无 & $O\left( L \cdot k^2 \right)$ & 中等 \\
+        \hline
+        QGird/QGeo/QTAR & 无 & 无 & $O\left( k^2 \right)$ & 高 \\
+        \hline
+        ARdeep/AR-GAIL & 高 & 无 & $O\left( k^2 \right)$ & 低 \\
+        \hline
+        GRL-TR & 高 & 无 & $O\left( k\log N \right)$ & 低 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+接着对所提出的GAIL-DQN训练框架的收敛性进行测试，在放置有100个节点的场景中进行离线模型训练，分别统计每个时间步$t$中判别器的损失函数$\mathcal{L}_{\omega}$以及生成器样本对应的代价$\mathcal{D}_{\omega}(s_t,a_t)$。
+对每个episode中所有时间步的统计结果取平均值后归一化，得到损失和代价随训练轮数的波动曲线，\autoref{ch4Route_fig_simLossCurve}展示了收敛前最后2000个episode的变化情况。
+从中可见，判别器的损失函数随着迭代次数增加而增大，这代表判别器对专家样本和生成样本的分辨能力在逐渐上升；生成器样本的代价函数则随训练时间增长而降低，这表示生成器动作正越来越逼近专家策略。
+在约5200个episode之后，损失函数和代价都趋于稳定，分别维持在0.79和0.14左右，认为此时DQN模型已经收敛，其动作策略$\pi$已经与全局专家策略$\pi_{\rm E}$充分相似，可以用作在线路由计算。
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[width=0.5\paperwidth]{./ch4_route/routeSim_lossCurve.pdf}
+    \caption{损失函数和代价函数收敛曲线}
+    \label{ch4Route_fig_simLossCurve}
+\end{figure}
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{静态场景下的性能分析}
+\end{itemize}
+
+进一步地，在节点静止的固定拓扑场景中验证所提出GRL-TR方案，选择端到端延迟、吞吐量以及交付率作为性能指标。
+考虑在节点数量为5、20、40、60、80、100的场景中，分别对DAODV、QTAR、ARdeep、AR-GAIL和GRL-TR协议进行测试，并对各协议在相同节点数量的不同拓扑场景下的多次统计指标取平均值，得到仿真结果。
+
+\begin{figure}[!htb]
+    \centering
+    \includegraphics[width=0.5\paperwidth]{./ch4_route/routeSim_aveDelayNode.pdf}
+    \caption{静止场景下不同路由协议的平均时延随节点数量变化}
+    \label{ch4Route_fig_aveDelayNode}
+\end{figure}
+
+\begin{figure}[!htb]
+    \centering
+    \includegraphics[width=0.5\paperwidth]{./ch4_route/routeSim_maxDelayNode.pdf}
+    \caption{静止场景下不同路由协议的最大时延随节点数量变化}
+    \label{ch4Route_fig_maxDelayNode}
+\end{figure}
+
+\begin{figure}[!htb]
+    \centering
+    \includegraphics[width=0.5\paperwidth]{./ch4_route/routeSim_throughputNode.pdf}
+    \caption{静止场景下不同路由协议的吞吐量随节点数量变化}
+    \label{ch4Route_fig_throughputNode}
+\end{figure}
+
+\autoref{ch4Route_fig_aveDelayNode}、\autoref{ch4Route_fig_maxDelayNode}和\autoref{ch4Route_fig_throughputNode}分别展示了在典型的静态拓扑场景下，节点的平均端到端时延、最大端到端时延以及网络总吞吐量随节点数量的变化情况。
+整体而言，延迟和吞吐量都随节点数量的增加而上升。
+其中，传统按需驱动的DAODV协议由于使用定向天线广播进行路由泛洪建立，传输延迟最大、吞吐量最低，平均、最大时延为240和480 ms，吞吐量则仅略高于20 Mbps。
+QTAR使用DQN算法借助部分路由信息完成计算，降低了定向广播的规模，协议性能要明显好于DAODV，平均、最大时延减少为230和400 ms，吞吐量提升至31 Mbps。
+而ARdeep和AR-GAIL使用离线训练、在线决策的工作模式，进一步减少路由计算的开销，时延和吞吐量表现相较于QTAR提升明显，其中由于AR-GAIL引入了生成对抗学习来优化模型训练，性能要好于ARdeep，时延降低为135和250ms，吞吐量可达44 Mbps。
+所提出GRL-TR协议则在AR-GAIL的基础上引入了流量信息感知，路由规划的结果会避免网络中链路流量的拥塞，因此时延和吞吐量进一步优化至125 ms、220 ms和46 Mbps，表现出更强的流量吞吐能力和数据传输能力。
+
+此外，为了对比不同路由协议的可靠性，使用交付率来衡量协议的可靠通信能力。
+交付率定义为网络中所有节点收到的上层下发的业务中，成功送达到目的节点的比例。
+区别于丢弃率，交付率面向端到端的业务交付结果，丢弃率则统计数据每次单跳传输的情况。
+考虑在包含100个节点的场景下，设置上层业务下发速率为10-80个数据包每秒，仿真得到不同协议的交付率如\autoref{ch4Route_fig_pdrTraffic}所示。
+
+\begin{figure}[!htb]
+    \centering
+    \includegraphics[width=0.5\paperwidth]{./ch4_route/routeSim_pdrTraffic.pdf}
+    \caption{静止场景下不同路由协议的交付率随节点负载变化}
+    \label{ch4Route_fig_pdrTraffic}
+\end{figure}
+
+从图中可见，DAODV由于在有业务待传输才会尝试建立路由，转发失败的概率最高，即使在最低10包每秒的业务量下交付率也仅有91\%左右，在最高80包每秒的负载下甚至降低至80\%。
+而QTAR、ARdeep和AR-GAIL在算法上逐次优化，路由规划的可靠性也随之上升，尤其AR-GAIL的交付率在所设置的条件下均不低于92\%。
+而本文所设计的方案由于考虑了拥塞控制，业务产生队列堆积或者冲突的概率显著降低，通信可靠性对比AR-GAIL提升明显，即使在最高业务负载条件下也能维持95\%的交付率，在低负载下交付率超过98\%。
+
+综上所述，本文所提出的GRL-TR协议在离线训练、在线计算的算法框架引入链路流量感知，使路由规划结果能兼顾拥塞避免，从而表现出比其他现有策略更好的通信延迟、网络总吞吐和数据交付率。
+即使与所选择基线方案中表现最佳的AR-GAIL对比，时延、吞吐量和交付率各项指标也分别有9.7\%、4.5\%、2\%左右的性能提升。
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{移动场景下的性能分析}
+\end{itemize}
+
+最后，在节点相对运动的场景下测试协议对动态拓扑和路由的实时维护能力，从而验证不同路由方案对定向移动自组网的适应性。
+为了方便配置仿真场景，选择固定节点数量和业务速率分别为60个和40包每秒，并为每个节点预设一定的随机运动模式，同时确保节点间的最大相对运动速度分别为0（静止）、10、20、30、40、50 m/s。
+在不同的初始拓扑条件下，多次运行路由协议并统计各项指标，最后对每种协议在同一节点运动速度下的仿真结果取平均值。
+
+\begin{figure}[!htb]
+    \centering
+    \includegraphics[width=0.5\paperwidth]{./ch4_route/routeSim_aveDelaySpeed.pdf}
+    \caption{不同路由协议的平均时延随节点移速变化}
+    \label{ch4Route_fig_aveDelaySpeed}
+\end{figure}
+
+\begin{figure}[!htb]
+    \centering
+    \includegraphics[width=0.5\paperwidth]{./ch4_route/routeSim_maxDelaySpeed.pdf}
+    \caption{不同路由协议的最大时延随节点移速变化}
+    \label{ch4Route_fig_maxDelaySpeed}
+\end{figure}
+
+\begin{figure}[!htb]
+    \centering
+    \includegraphics[width=0.5\paperwidth]{./ch4_route/routeSim_throughputSpeed.pdf}
+    \caption{不同路由协议的吞吐量随节点移速变化}
+    \label{ch4Route_fig_throughputSpeed}
+\end{figure}
+
+\begin{figure}[!htb]
+    \centering
+    \includegraphics[width=0.5\paperwidth]{./ch4_route/routeSim_pdrSpeed.pdf}
+    \caption{不同路由协议的交付率随节点移速变化}
+    \label{ch4Route_fig_pdrSpeed}
+\end{figure}
+
+\autoref{ch4Route_fig_aveDelaySpeed}、\autoref{ch4Route_fig_maxDelaySpeed}、\autoref{ch4Route_fig_throughputSpeed}以及\autoref{ch4Route_fig_pdrSpeed}分别展示了各协议的平均延迟、最大延迟、吞吐量和交付率随节点移速的变化情况。
+总体来说，时延、吞吐量以及交付率性能都会随着节点相对运动速度的增加而有所下降，这主要是因为移动拓扑导致原有路由失效而产生的维护开销。
+其中，按需驱动的DAODV协议性能劣化最为严重，数据传输存在最大近500 ms的时延，吞吐量仅为10 Mbps左右，交付率也下降至70\%。
+基于强化学习的方案将拓扑维护的范围从整个网络缩小至一跳、两跳邻居，降低了路由更新的开销，通信性能也有明显提升，尤其是AR-GAIL，在最大移速条件下的各项指标分别约为163 ms、252 ms、32 Mbps和87\%。
+而所提出的GRL-TR方案则使用周期性邻居发现和波束跟踪来维护定向邻居和天线方向，取代通过节点移速来估计位置，对邻居信息的维护更快也更准确。
+对比可见，GRL-TR协议可以在移动场景中支持更高速、更可靠的数据传输，其中交付率即使在50 m/s的移速下仍不低于90\%，平均和最大端到端时延更是控制在约150 ms和230 ms，吞吐量也能维持35 Mbps以上，时延、吞吐量和交付率相较于AR-GAIL分别有12.3\%、11.7\%和4\%左右的性能增益。

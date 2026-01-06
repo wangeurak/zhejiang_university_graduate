@@ -1,0 +1,104 @@
+本文尝试将多维链路信息纳入路由计算过程，并受HRAN\cite{trindadeRoutingLargeScale2014}、DHM-OPT\cite{chuIntelligentRoutingDirectional2023}等方案的启发（二者分别使用节点分布密度热力图以及\autoref{ch2Theory_eq_DHMOPT}所示的度量），设计如下流量驱动的链路度量模型。
+其中，每种度量都可以表示为$N\times N$的矩阵形式，并用下标$[i][j]$或$[j][i]$指示链路$(i,j)$的度量取值，同时假定场景中所有链路均双向对称。
+\begin{enumerate}
+    \item 拓扑连通矩阵：首先，保证路由可达性和降低转发跳数仍然是路由算法优化的重要目标，定义如\autoref{ch4Route_eq_metrcicTopo}所示的拓扑矩阵。
+        当节点$i$和$j$互为一跳邻居时$Topo[i][j]$为1，否则认为不存在链路$(i,j)$，$Topo[i][j]$取值为0。
+        \begin{equation}
+            \label{ch4Route_eq_metrcicTopo}
+            Topo[i][j] = 
+            \left\{
+            \begin{aligned}
+                & 1 & (i,j)\in E \\
+                & 0 & (i,j)\notin E \\
+            \end{aligned}
+            \right.
+            .
+        \end{equation}
+    \item 单跳时延矩阵：其次考虑时延约束，统计链路的平均单跳时延用于限制多跳转发的端到端通信延迟。
+        其中单跳时延$Delay[i][j]$定义为一个时间步中，在链路$(i,j)$上传输的所有$pkt_{i,j}$个DATA的平均单跳延迟：
+        \begin{equation}
+            \label{ch4Route_eq_metrcicDelay}
+            Delay[i][j] = \frac{\sum_{n=1}^{pkt_{i,j}} \tau(i,j) \ {\rm of} \ DATA(n)}{pkt_{i,j}}
+            .
+        \end{equation}
+    \item 流量分布矩阵：在时延和跳数约束之外，考虑尽可能减少各转发路径上的业务密度，从而降低网络中的流量聚集导致的拥塞风险。
+        其中流量分布$Traf[i][j]$定义为一个时间步中，链路$(i,j)$上传输的业务数量$pkt_{i,j}$与节点$i$、$j$在该链路队列中的缓存业务数量$buf_{i,j}$、$buf_{j,i}$以及丢弃业务数量$drop_{i,j}$、$drop_{j,i}$之和：
+        \begin{equation}
+            \label{ch4Route_eq_metrcicTraf}
+            Traf[i][j] = pkt_{i,j} + buf_{i,j} + buf_{j,i} + drop_{i,j} + drop_{j,i}
+            .
+        \end{equation}
+\end{enumerate}
+
+当然，以上度量都需要全局视角进行数据统计，对于定向自组网中的分布式节点则难以独立获取，除非通过泛洪进行全网范围的信息同步。
+因此考虑仅将其用于计算全局静态路由，作为GAIL离线训练的专家策略样本，节点则通过邻居链路度量信息直接进行分布式在线决策。
+结合上述度量，综合考虑跳数、时延、流量等多维链路信息，对全局路由的计算目标设计如下：
+\begin{enumerate}
+    \item 对于网内任意节点$i$和$j$，其转发路径上的总跳数$hop_{i,j}$小于约束$H_{\rm thd}$
+    \item 对于网内任意节点$i$和$j$，其转发路径上的单跳时延之和$delay_{i,j}$小于约束$D_{\rm thd}$
+    \item 在满足条件1)和2)的前提下，最小化节点$i$、$j$转发路径上的流量之和$traf_{i,j}$
+\end{enumerate}
+
+进一步地，可以将上述计算目标表示为如下带约束的优化问题：
+\begin{equation}
+    \label{ch4Route_eq_ProbOpt}
+    \forall i,j \in V, \ \mathrm{minimize} \ traf_{i,j}, \ \mathrm{subject \ to}, \ 
+    \left\{
+    \begin{aligned}
+        & hop_{i,j} \leq H_{\rm thd} \\
+        & delay_{i,j} \leq D_{\rm thd} \\
+    \end{aligned}
+    \right.
+    .
+\end{equation}
+
+对于\autoref{ch4Route_eq_ProbOpt}所示的多约束优化问题，一般可以通过优化理论、蚁群算法、遗传算法等方法计算其最优数值解\cite{gengAlgebraAlgorithmsMultipath2017}。
+然而这些算法都需要迭代计算和训练逼近，其收敛开销和最终计算结果并不稳定，但是对于GAIL中所需的专家策略而言，通常希望其样本数据能来自一个复杂度稳定的确定性算法。
+
+为此，本文考虑在原始Dijksrta算法的基础上参考文章\parencite{yuanJiYuKuoZhanDijkstraDeDuoYueShuQoSLuYouYanJiu2021}进行改进，提出了多目标约束的扩展Dijkstra算法用于求解\autoref{ch4Route_eq_ProbOpt}优化问题的“较优可行解”，算法伪代码可见于\autoref{ch4Route_alg_Dijk}。
+其对于确定的输入$\{Topo, Delay, Traf, H_{\rm thd}, D_{\rm thd}\}$能返回一致的路由结果$nxt$，并按照流量、时延、跳数的顺序最小化度量，算法核心思想如下：
+\begin{enumerate}
+    \item 首先在满足时延和跳数约束的情况下，将链路流量$Traf$作为度量使用Dijkstra算法计算路由，若有解说明找到了最优解，直接返回路由表。
+    \item 否则表示在当前网络状态下，时延控制比拥塞避免的优先级更高，因此在满足跳数约束的情况下，将单跳时延$Delay$作为度量使用Dijkstra算法计算路由，若有解说明找到了一个较优解，返回路由表。
+    \item 否则说明在网络情况和约束条件下，转发跳数才是第一优先的优化目标，直接根据拓扑连通矩阵$Topo$计算可行解并返回路由表。
+\end{enumerate}
+
+\begin{algorithm}[htb]
+    \songti \zihao{5}
+    \floatname{algorithm}{算法}
+    \renewcommand{\algorithmicrequire}{\textbf{输入:}}
+    \renewcommand{\algorithmicensure}{\textbf{输出:}}
+    \caption{多目标约束的扩展Dijkstra算法}
+    \label{ch4Route_alg_Dijk}
+    \begin{algorithmic}[1]
+        \REQUIRE $G=(V,E)$：网络图；$src$：源节点；$Topo$：拓扑连通矩阵；$Delay$：单跳时延矩阵；$Traf$：流量分布矩阵；$H_{\rm thd}$：跳数约束；$D_{\rm thd}$：时延约束
+        \ENSURE $nxt$：源节点到图中所有节点的下一跳节点
+        \STATE 初始化下一跳数组：$nxt[1:|V|] \leftarrow -1$
+        \STATE 初始化跳数$hop$、时延$delay$、流量$traf$三种度量距离$dis$数组：$dis[1:|V|] \leftarrow \infty$, \ $dis[src] \leftarrow 0$
+        \STATE 初始化约束满足标记：$flag \leftarrow$ \textbf{true}
+        \STATE 将$Traf$作为度量矩阵，使用\autoref{ch2Theory_alg_dijkstra}所示的Dijkstra算法计算流量$traf$最小化的路由表$nxt$，并统计三种度量的距离数组
+        \FOR{$i = 1:|V|$}
+            \IF{$hop[i] > H_{\rm thd}$ \textbf{or} $delay[i] > D_{\rm thd}$}
+                \STATE $flag \leftarrow$ \textbf{false}
+                \STATE \textbf{break}
+            \ENDIF
+        \ENDFOR
+        \IF{$flag$}
+            \RETURN $nxt$
+        \ENDIF
+        \STATE 初始化$nxt$、$hop$、$delay$、$flag$
+        \STATE 将$Delay$作为度量矩阵，使用Dijkstra算法计算时延$delay$最小化的路由表$nxt$，并统计跳数和时延度量的距离数组
+        \FOR{$i = 1:|V|$}
+            \IF{$hop[i] > H_{\rm thd}$}
+                \STATE $flag \leftarrow$ \textbf{false}
+                \STATE \textbf{break}
+            \ENDIF
+        \ENDFOR
+        \IF{$flag$}
+            \RETURN $nxt$
+        \ENDIF
+        \STATE 初始化$nxt$、$hop$
+        \STATE 将$Topo$作为度量矩阵，使用Dijkstra算法计算跳数$hop$最小化的路由表$nxt$
+        \RETURN $nxt$
+    \end{algorithmic}
+\end{algorithm}

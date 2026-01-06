@@ -1,0 +1,135 @@
+\subsection{定向自组网路由协议}
+\label{ch2_sec2_subsec2}
+
+路由协议属于OSI网络架构中的网络层，主要负责为多跳网络中的数据传输提供路径规划。
+而在定向移动自组网中，路由算法还需要对动态网络拓扑进行维护，更新节点的位置信息、波束方向，以便实时计算路由。
+因此，路由算法的动态适应性以及路径规划的合理性，决定了数据能否被可靠、快速地传输。
+传统的路由策略主要包括距离向量（Distance Vector，DV）和链路状态（Link State，LS）算法，以及按需驱动路由和表驱动两大类路由协议，并在其上逐渐发展出智能化方案\cite{zhangWuRenJiZiZuWangLuYouXieYiYanJiuZongShu2022}。
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{DV算法和LS算法}
+\end{itemize}
+
+DV算法的核心是节点在本地维护与网内各节点的转发跳数作为距离向量，并周期性地与邻居交互整个路由表。
+其可以在无需泛洪的条件下，通过多轮迭代计算，使分布式节点获得一致且转发跳数最少的路由规划结果，算法具体过程如下\cite{hedrickRoutingInformationProtocol1988}：
+\begin{enumerate}
+    \item 完成邻居发现后，节点初始化路由表，路由表中的每一项都包含目的节点$dst$、距离$d$、下一跳节点$nxt$；初始时节点仅具备相邻节点$neigh$的信息$(neigh,1,neigh)$，其余节点均为不连通（不存在记录或$d=\infty$）。
+    \item 节点周期性地向邻居广播整个路由表，同时对于来自邻居$neigh$的路由信息包，取出每一项$(dst,d,nxt)$，将其改为$(dst,d+1,neigh)$，并进行如下处理。
+    \item 若路由表中不存在$dst$项记录，直接将$(dst,d+1,neigh)$插入表中；若路由表中有$dst$项记录且下一跳地址也是$neigh$，用$(dst,d+1,neigh)$替换原记录；若下一跳地址不是$neigh$，那么仅当新纪录的距离更小时才进行替换。
+    \item 除了周期性更新外，当节点邻接链路发生变化时也需要修改路由表并进行广播，例如超过一定时间未收到某个相邻节点的数据，则认为其不连通。
+    \item 通过$k$轮上述过程，节点就能获取$k$跳邻居的全部路由信息；当经过充分多轮周期后，每个节点都将具备全网路由信息，此时DV算法收敛，路由计算结束。
+\end{enumerate}
+
+DV算法的计算过程完全异步、分布式、自停止，并且节点仅和一跳邻居交互路由信息，算法实现复杂度较低，
+例如路由信息协议（Routing information protocol，RIP）、AODV、目的序列距离向量路由（Destination-Sequenced Distance Vector Routing，DSDV）等协议都结合DV算法进行路由方案的设计。
+DV算法的缺陷在于节点每次都需要广播完整路由表，控制开销较大；并且分布式算法可能导致节点间的路由信息更新存在差异，收敛速度不稳定。
+
+与基于部分路由信息进行迭代收敛的DV算法不同，LS算法要求节点能获取全网的完整路由信息，并在此基础上通过确定性算法一次计算得到路由\cite{mcquillanNewRoutingAlgorithm1980}。
+节点在完成邻居发现后，通过路由泛洪向其他节点共享邻接链路状态信息，从而使每个节点都获得整个网络的拓扑图。
+进而将图$G=(V,E)$作为输入，通过Dijkstra算法计算本节点到网内其他节点的单源最短路径，算法的伪代码可见于\autoref{ch2Theory_alg_dijkstra}。
+
+\begin{algorithm}[htb]
+    \songti \zihao{5}
+    \floatname{algorithm}{算法}
+    \renewcommand{\algorithmicrequire}{\textbf{输入:}}
+    \renewcommand{\algorithmicensure}{\textbf{输出:}}
+    \caption{Dijkstra算法}
+    \label{ch2Theory_alg_dijkstra}
+    \begin{algorithmic}[1]
+        \REQUIRE $G=(V,E)$：图的拓扑$G$、点集$V$、边集$E$；$src$：源节点
+        \ENSURE $nxt$：源节点到图中所有节点的下一跳节点
+        \STATE 初始化下一跳数组：$nxt[1:|V|] \leftarrow -1$
+        \STATE 初始化距离数组：$dis[1:|V|] \leftarrow \infty$, \ $dis[src] \leftarrow 0$
+        \STATE 初始化访问标记数组：$vis[1:|V|] \leftarrow$ \textbf{false}
+        \STATE 用$(0,src)$初始化小根堆$heap$
+        \WHILE{$heap \neq \varnothing$}
+            \STATE 取出$heap$堆顶节点$top$
+            \IF{!$vis[top]$}
+                \STATE $vis[top] \leftarrow $ \textbf{true}
+                \FOR{\textbf{each} \ $neigh \in \{ v|(top,v) \in E $ \textbf{and} !$vis[v]\}$}
+                    \IF{$dis[top]+G[top][neigh] < dis[neigh]$}
+                        \STATE $dis[neigh] \leftarrow dis[top]+G[top][neigh]$
+                        \STATE $nxt[neigh] \leftarrow top$
+                    \ENDIF
+                    \STATE 将$(dis[neigh],neigh)$放入$heap$
+                \ENDFOR
+            \ENDIF
+        \ENDWHILE
+        \RETURN $nxt$
+    \end{algorithmic}
+\end{algorithm}
+
+相较于DV算法，LS算法在获取全网拓扑后使用确定性算法Dijkstra计算路由，时间复杂度为$O\left( |E|\log|V| \right)$，算法收敛性较好。
+例如开放式最短路径优先路由（Open Shortest Path First Routing，OSPF）和OLSR协议都将DV算法作为基本路由算法。
+DV算法的缺点在于，每当链路状态变化或者周期性路由维护时，节点都需要向全网共享邻接链路状态，泛洪规模过大，尤其是在定向网路中会导致非常大的广播开销。
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{传统路由协议}
+\end{itemize}
+
+根据计算响应方式的不同，传统路由协议分为被动的按需驱动路由以及主动的表驱动路由两大类。
+按需驱动路由又称被动式路由，通常不会主动计算到网络内各个节点的路由表，仅在需要向每一目标发送业务时，才发起指向该节点的路由构建，常见的按需驱动路由包括DSR、AODV等协议\cite{wangYiDongZiZuWangAnXuLuYouXieYiDeYanJiu2023}。
+其中，DSR作为最早的按需驱动路由协议之一，不进行任何信息广播和周期性维护，路由计算完全依靠临时发起。
+当节点需要向某一目标发送数据时，首先查看本地是否有记录，若没有则进行路由发起，其过程如下\cite{johnsonDSRDynamicSource2002}：
+\begin{enumerate}
+    \item 源节点向所有邻居广播路由请求包，其中包含请求节点$src$、目标节点$dst$以及路由链路$linnk$，初始为$(src,dst,src)$。
+    \item 每个节点$node$需要维护曾处理过的请求对$(src,dst)$；当收到路由请求包时，如果$(src,dst)$已被记录或者$node$出现在了$link$中，认为是重复的请求，不做处理；否则向除了上一跳外的所有邻居递归发送路由请求$(pre,dst,link \rightarrow node)$。
+    \item 当节点$node$为$dst$时，向上一跳节点回复路由响应包$(src,dst,link \rightarrow dst)$。
+    \item 当节点$node$收到路由响应包时，根据转发路径$link$依次向上一跳节点回传。
+    \item 源节点对于每次请求，只接收最先到达的路由响应包，并在本地记录$link$。
+\end{enumerate}
+
+因此，DSR算法不会在节点本地形成一个转发查找表，每一个数据包的首部都需要携带完整的端到端链路来告知路径上的中继如何转发，控制开销过大。
+此外，尽管DSR试图通过维护$(src,dst)$来避免重复的请求，但是路由发起中的请求冲突仍然难以解决，同时也缺少DSR路由维护机制。
+而AODV协议则在DSR的基础上引入距离向量，从而改进路由发起过程\cite{dasAdHocOnDemand2003}。
+一方面，节点维护路由转发表以查找下一条节点，降低数据首部的开销，同时在收到路由请求包时可以根据本地记录的路由表项直接响应，无需递归请求至目的节点。
+另一方面，源节点可以接收多个先后到达的路由响应包，并选择其中距离向量最小的进行记录。
+此外，AODV还引入了源序列号和目的序列号，以进一步缓解路由过期和重复请求带来的影响。
+
+有别于按需驱动的路由，表驱动路由协议需要节点主动周期性地共享和获取路由信息，并在此基础上计算并维护路由表，常见的表驱动路由包括RIP、OSPF、DSDV、OLSR等协议。
+其中RIP协议的实现完全基于DV算法，而DSDV协议做了与AODV类似的改进，在RIP中引入目的序列号，用于解决原始DV算法中的无穷计数和收敛波动问题\cite{ganiIntelligentRoutingInformation2011,heDestinationSequencedDistanceVector2002}。
+OSPF则是完全基于LS算法的表驱动路由协议，而OLSR在OSPF协议的基础上添加了多点中继机制，在一跳邻居中选择部分合适的节点来转发路由信息，在确保信息广播至全网节点的条件下，降低网络泛洪的规模\cite{vermaReviewRoutingInformation2016,jacquetOptimizedLinkState2001}。
+
+基于以上全向路由协议，传统的定向自组网路由设计通常直接向全向路由中引入定向天线，并在路由表中增加波束方向信息，例如在DSR、AODV、OLSR等协议上改进得到的DDSR\cite{huDirectionalRoutingProtocols2008}、DAODV\cite{huDirectionalRoutingProtocols2008}、DRP\cite{gossainDRPEfficientDirectional2006}、DOLSR\cite{alshabtatLowLatencyRouting2011}等定向路由方案。
+然而，这些定向路由协议不论是按需驱动还是表驱动，均在路由发起、信息共享、路由泛洪等环节产生了大量的波束扫描，其路由计算和维护的开销过大。
+此外，上述协议大都仅将转发跳数作为衡量链路指标的唯一标准，忽视了流量管理、拥塞避免等应用需求。
+
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{智能化定向自组网路由协议}
+\end{itemize}
+
+一方面，为了在规划转发路径的同时对网络的进行拥塞控制，文章\parencite{trindadeRoutingLargeScale2014}和\parencite{chuIntelligentRoutingDirectional2023}分别提出了基于网络热力图的HRAN和DHM-OPT路由协议。
+前者将网络中的节点的分布密度进行热力值建模，并使用布隆过滤器来筛选合适的路由信息和中继节点，从而使得路径规划结果能尽量错开分布，避免链路流量过度集中。
+后者则在HRAN的基础上引入了时空深度学习，并进一步将队列堆积、天线感知等更多维度的数据建模为热力图，通过深度学习对未来的流量分布进行预测，以便在计算路由的同时进行拥塞避免。
+然而，二者都需要天线可以支持类似于全向信道的监听，或者认为节点可以获取整个网络的状态分布，没有考虑在定向自组网中进行信息广播的困难程度。
+以DHM-OPT为例，其使用的多维链路度量包括连通性拓扑$Link$、收发频次$TxRx$、队列缓存$Queue$、定向天线感知$Ant$等，对于网内节点$i$和$j$，可分别简化为：
+\begin{equation}
+    \label{ch2Theory_eq_DHMOPT}
+    \left\{
+    \begin{aligned}
+        Link(i,j) & = (i,j) \in E , \\
+        TxRx(i,j) & = \tfrac{\rm occupied \ slots}{\rm total \ slots \ in \ time \ step} , \\
+        Queue(i,j) & = \tfrac{\rm occupied \ buffer}{\rm buffer \ size} , \\
+        Ant(i,j) & = \tfrac{\rm receive \ power}{\rm directional \ noise} . \\
+    \end{aligned}
+    \right.
+\end{equation}
+
+另一方面，更新的研究尝试将强化学习与路由结合，通过分布式决策来降低路由计算对广播泛洪的依赖，先后提出了Qgrid\cite{liQGridQlearningBased2014}、QGeo\cite{jungQGeoQLearningBasedGeographic2017}、QMR\cite{liuQMRQlearningBased2020}、QTAR\cite{arafatQLearningBasedTopologyAwareRouting2022}等使用Q学习的路由协议，并各自进行了基于拓扑和流量感知的改进。
+为了避免强化学习对自组网移动拓扑的频繁跟踪训练，文章\parencite{liuARdeepAdaptiveReliable2020}提出了ARdeep协议，其将离线训练的DRL模型部署到节点中完成路由决策，降低实时训练的开销。
+AR-GAIL协议则在ADdeep的基础上引入GAIL模型，从而使DRL在离线训练时获得更合适的全局优化目标\cite{liuARGAILAdaptiveRouting2022}，相关协议的技术原理将在\autoref{ch4_sec3}中进行阐述。
+但是，上述基于强化学习的路由协议仅将流量信息作为强化学习的输入来补全部分路由信息，仍未进行有效的流量和拥塞管理。
+
+% 对于上述现有的定向路由协议而言，其要么忽视了使用定向天线进行信息共享和路由维护的广播开销，要么没有充分利用流量信息进行拥塞避免，尤其是在高移动性的定向自组网场景下，路由方案的设计仍有进一步研究的必要性。

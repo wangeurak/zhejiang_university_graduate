@@ -1,0 +1,335 @@
+\cleardoublepage
+\sectionmajornumbering
+\chapter{文献综述}
+
+\section{背景介绍}
+\label{RevBkg}
+
+\subsection{毫米波通信}
+\label{RevBkgMmW}
+
+目前，越来越多的带宽密集型应用出现在了用户的生活中，移动流量的需求也发生了爆炸式增长，无线流量数据预计将在未来的20年间扩大10000倍\cite{wangMillimeterWaveCommunication2018}。
+随着容量需求与频谱资源短缺间的矛盾日益突出，无线带宽瓶颈已成为限制第五代移动通信的关键性问题，以毫米波通信技术来提供更优质移动服务的方案逐渐受到重视。
+毫米波，即波长为$1 \sim 10 \ {\rm mm}$的电磁波，在无线频谱上的分布如\autoref{ReviewFigMmWave}所示。
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.55\paperwidth]{review/review_fig1.pdf}
+    \caption{毫米波段频谱分布情况\cite{xiaoMillimeterWaveCommunications2017}}
+    \label{ReviewFigMmWave}
+\end{figure}
+
+
+\subsubsection{优势与前景}
+
+相较于传统的无线通信，在毫米波频段进行通信主要有如下优势：
+\begin{enumerate}
+    \item 丰富的带宽资源：与微波通信相比，毫米波通信的主要优势之一便是大量未使用的连续带宽，尽管更宽的带宽并不总是导致噪声受限区域中的更高速率\cite{wangMillimeterWaveCommunication2018,xiaoMillimeterWaveCommunications2017}。
+        目前，全球移动网络的可用带宽小于$780 \ {\rm MHz}$，而每个主要无线提供商总共只有$200 \ {\rm MHz}$左右的频谱\cite{rappaportMillimeterWaveMobile2013}，该带宽不足以提供 Gbps 的速率。
+        但在毫米波频段（$30 \sim 300 \ {\rm GHz}$）中，有大量带宽可用于未来移动网络，其潜在可用带宽超过$150 \ {\rm GHz}$（\autoref{ReviewFigMmWave}中的蓝色部分），从而提供更大的系统容量和更高的传输速率。
+    \item 短波长窄波束通信：相较于 Sub-6 GHz 频段的信号，毫米波信号的波长要短得多，从而可以使用更小尺寸的射频器件\cite{rappaportMillimeterWaveMobile2013}，这有助于将大量天线封装到一个更小的阵列中，扩展了天线阵列在未来移动通信中的应用范围。
+        一方面，大规模天线阵列使得窄波束定向通信成为可能，定向天线的引入将带来更高的安全性和隐蔽性，以及更强的抗干扰能力。
+        另一方面，将大规模 MIMO 部署在有限区域内，通过利用空间分集和复用技术，可以提高无线系统的频谱利用率\cite{xiaoMillimeterWaveCommunications2017}。
+\end{enumerate}
+
+
+\subsubsection{面临的挑战}
+
+尽管毫米波通信存在上述优点，但目前要将其投入实际应用仍面临一些问题，将其中具有代表性的几点整理如下：
+\begin{enumerate}
+    \item 路径损耗：电磁波在自由空间中的传播满足 Friis 传输公式（\autoref{eqFriis}）：
+        \begin{equation}
+            \label{eqFriis}
+            P_{\rm r}(d) = P_{\rm t} G_{\rm t} G_{\rm r} \frac{\lambda^2}{(4\pi)^2} d^{-n}
+        \end{equation}
+        可见接收功率$P_{\rm r}$随发射功率$P_{\rm t}$、收发天线增益$G_{\rm t}$和$G_{\rm r}$、波长$\lambda$的增大而增大，随距离$d$的增大而减小（其中$n$为路径损耗指数）。
+        而毫米波的波长远低于 Sub-6 GHz 频段的信号，在其他条件均相同的情况下，其路径损耗将远大于传统微波通信，从而影响通信距离和覆盖范围。
+        当然，如上文所提到的，通过天线阵列引入定向信道可以在一定程度上缓解路径损耗，但是却会带来其他问题，这将在\autoref{RevReschResch}和\autoref{RevReschProb}进行详细说明。
+    \item 环境损耗：尽管使用定向天线可以使得毫米波通信在视距良好的空旷场景下达到数十公里级的通信范围\cite{xiaoMillimeterWaveCommunications2017}，但实际性能仍受到其他环境因素的制约。
+        其一是雨水与大气分子的吸收效应，在毫米波段的某些频段内，雨水衰减和大气分子吸收对功率的损耗将格外严重（\autoref{ReviewFigMmWave}中的黄色部分），从而限制通信范围，吸收效应随载波频率的变化如\autoref{ReviewFigAbors}所示\cite{kourogiorgasCoverageOutageCapacity2015}。
+        此外，相较于视距（Line-of-sight, LOS）场景，毫米波通信在链路被遮挡的非视距（Non Line-of-sight, NLOS）情况下，穿透损耗将更加复杂。
+        砖和有色玻璃对毫米波信号的功率损耗可以达到$28 \ {\rm dB}$和$40 \ {\rm dB}$，这比微波波段要高得多\cite{haneda5G3GPPLikeChannel2016}。
+        而在更高的载波频率下，该损耗通常还会上升。
+        
+        \begin{figure}[!htbp]
+            \centering
+            \includegraphics[width=0.45\paperwidth]{review/review_fig2.pdf}
+            \caption{不同频段下的大气分子吸收效应\cite{kourogiorgasCoverageOutageCapacity2015}}
+            \label{ReviewFigAbors}
+        \end{figure}
+
+    \item 硬件成本与功耗：从\autoref{eqFriis}中可以得到，保持其他条件和信噪比要求不变，发射功率需要随着频率和带宽的增加而增加。
+        倘若使用天线阵列将功率束缚在定向波束宽度之内，固然可以降低功率要求，但却会提高系统的硬件复杂度。
+        对于传统微波系统，阵列通常是全数字的，其中每个天线都需要专用的射频链，但想要在毫米波频率上实现全数字 MIMO 仍十分困难，这将带来难以接受的硬件成本\cite{heathOverviewSignalProcessing2016}。
+        此外，在高频、高带宽场景下，这些射频器件本身就会带来巨大的功率消耗\cite{haneda5G3GPPLikeChannel2016}。
+\end{enumerate}
+
+
+
+\subsection{毫米波自组织网络}
+\label{RevBkgAdhoc}
+
+自组织网络这一概念最早可以追溯到1972年的 DARPA 分组无线电网络研究，但由于其过于笨重一直只应用于军事通信。
+直到20世纪90年中期商用无线电技术的出现，学术研究界才意识到自组织网络的巨大潜力\cite{freebersyserDoDPerspectiveMobile2001}。
+直至今日，移动自组网的研究仍是一个相当活跃的领域。
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.6\paperwidth]{review/review_fig3.pdf}
+    \caption{蜂窝网络与移动自组网对比\cite{hoebekeOverviewMobileAd2004}}
+    \label{ReviewFigCellVSAdhoc}
+\end{figure}
+
+传统的无线网络依赖于固定基础设施，存在一个中心式控制节点与其他所有接入的节点进行交互。
+例如 GSM 蜂窝网络（如\autoref{ReviewFigCellVSAdhoc}中(a)所示），每个用户直接与基站进行通信，用户之间不存在通信链路，节点与目标之间的通信必须通过基站。
+当中心节点故障时，整个网络都将无法运作，这也是中心式网络的最大劣势之一\cite{dipobagioOverviewAdHoc2010}。
+相较于蜂窝网路，自组网则不依赖任何基础设施，由节点自发彼此发现、建立链路、规划路由以构建网络。
+节点可以与自己传输范围的邻居节点进行直接数据交互，与传输范围外的目标通信则由邻居节点进行中继转发（如\autoref{ReviewFigCellVSAdhoc}中(b)）。
+
+
+\subsubsection{应用场景}
+
+自组织网络以其固有的灵活性、分布式、易于部署、动态可重构、低成本等优势，已成为未来移动通信的重要组成部分\cite{hoebekeOverviewMobileAd2004}，具有巨大的应用市场前景：
+\begin{enumerate}
+    \item 军事用途：自组织网络可用于维护军事人员、车辆和军事信息总部之间的信息网络，这也是自组织网络最初的应用领域之一\cite{al-omariOverviewMobileAd2010}。
+        此外，自组网还可以用于无人机群的信息交互，以及智能导弹蜂群的弹间通信。
+    \item 无线传感器网络（Wireless Sensor Network, WSN）：WSN 由配备了无线收发机的传感器节点组成，在完成信息测量收集的同时，可以对数据进行存储和转发。
+        自组网的灵活性尤其适用于 WSN，在危险场景（如野生动物监测）中，节点可能时常发生损毁和补充，这对网络的动态重构能力有很高的要求。
+    \item 紧急救援任务：自组网可以应用于紧急或救援行动中的救灾工作，例如火灾、洪水或地震等。
+        一方面，受灾区域往往基础通信设施已经受到损坏，无法利用原有的基础设施构建中心式网络。
+        另一方面，为了及时应对灾情，临时网络构建需要在短时间内迅速完成\cite{dipobagioOverviewAdHoc2010}。
+        自组网的分布式和易于部署的优势在这种场合能充分发挥作用。
+    \item 个人局域网（Personal Area Network, PAN）：短距离的移动自组网可以简化笔记本电脑、智能手机等移动设备之间的互通\cite{al-omariOverviewMobileAd2010}，从而构建不依赖于公共网络的 PAN，以提供更安全的私有网络服务。
+        此外，通过接入更多新型移动设备（如智能电视、音箱、插座等），自组网在物联网和智慧家居等领域也大有可为。
+\end{enumerate}
+
+
+\subsubsection{系统架构}
+
+毫米波自组网的体系架构自底向上大致可分为物理层、媒体接入控制（Media Access Control, MAC）层以及网络层，各层的主要技术要点包括：
+\begin{enumerate}
+    \item 物理层：由于毫米波自组织网络使用定向信道进行数据传输，在基本物理层（调制、编码、均衡等）之外，还需要引入波束赋形结构。
+        目前常见定向天线包括固定波束天线阵、相控阵以及数字阵列\cite{xiaoAntennaArrayEnabled2022}。
+        其中固定波束天线阵仅产生固定方向的波束而不进行波束赋形，方向切换依赖电控转盘，延迟较大。
+        相控阵通过移相器和衰减器实现波束的快速切换，其波束赋形在射频域实现，称为模拟波束赋形。
+        数字天线阵通过引入 AD/DA 在基带完成数字波束赋形，拥有更好的动态范围和多波束特性，但硬件复杂度和功耗都更高\cite{xiaoAntennaArrayEnabled2022}，在毫米波频段尤甚。
+        进而引入了混合天线阵，将包含$M \times N$个单元的阵列划分为$M$个数字信道，每个数字信道由$N$个模拟单元构成子阵，能以较低的代价产生高增益的多波束\cite{pengHybridBeamformingUser2021,xiaoAntennaArrayEnabled2022}。
+    \item MAC 层：MAC 层主要负责接入控制以及资源调度，如 ALOHA、CSMA/CD、CSMA/CA 以及 SPMA 等接入协议。
+        拥塞控制、功率控制等功能也可以在 MAC 层完成，如根据网络的拥塞情况来控制传输速率和队列长度，以及约束节点的发送功率使保持传输范围的同时不对邻居节点造成过多干扰\cite{daiOverviewMACProtocols2006}。
+        此外，由于定向天线相较全向天线存在“耳聋”效应，因此组网时的邻居发现问题会更加复杂，这将在\autoref{RevReschResch}中进行详细介绍。
+    \item 网络层：网络层的首要任务就是根据网络的拓扑结构来规划路由策略，对于网络中的所有源节点和目的节点计算路由表，以进行数据的转发。
+        此外，由于自组网的动态特性，随时可能发生节点的掉队退网以及新节点的迟入网，因此网络层协议还需要能更新维护网络拓扑\cite{dipobagioOverviewAdHoc2010}。
+        而高鲁棒的需求则要求网络层能在保证网络连通性的情况下，通过控制节点的发送功率和邻居选择，以优化网络结构。
+\end{enumerate}
+
+由于本设计关注毫米波通信高鲁棒自组网关键技术中与组网相关的部分，因此之后的文献调研将聚焦于 MAC 层以及网络层的研究现状。
+
+
+
+\newpage
+\section{国内外研究现状}
+\label{RevResch}
+
+\subsection{研究方向及进展}
+\label{RevReschResch}
+
+\subsubsection{组网方法}
+
+邻居节点发现阶段是组网的关键一步，邻居信息也对多跳无线网络的接入、路由起着重要作用。
+在全向网络中，通过一条简单的广播消息就可以发现传输范围内的所有邻居节点，但是在毫米波定向网络中，“耳聋”问题使得邻居发现问题变得异常复杂，主要原因如下：
+\begin{enumerate}
+    \item 由于定向天线每次只能覆盖一个扇区，因此存在更多的隐藏终端\cite{sekidoDirectionalHiddenTerminal2005}，需要多次重复扫描才能覆盖整个空间。
+    \item 在分布式自组网场景下，缺少中心节点的控制，节点不知道应该在什么时候将波束指向什么方向。
+    \item 定向天线的天线模式并非理想，存在旁瓣，使得节点之间可能存在多条扇区到扇区（Sector-to-sector, S2S）的链路\cite{felembanSANDSectoredAntennaNeighbor2010}。
+\end{enumerate}
+
+针对上述问题，目前学术界已经提出了不少研究成果。
+一种比较常见的解决方案是利用全向天线组网，定向天线只用于高速的数据传输，邻居发现和拓扑维护仅通过全向信道实现\cite{parkMultibandDirectionalNeighbor2015}。
+尽管使用全向天线可以回避“耳聋”效应，但这与定向天线组网的初衷相悖。
+而使用全向天线本身也会带来问题，由于全向天线与定向天线的天线模式与传输范围不同，因此全向天线所发现的邻居群体和定向天线所能服务的邻居群体可能不一致。
+同时，由于节点间可能存在多条 S2S 链路（由天线旁瓣、多径传播等因素导致），波束对准往往希望选取增益最高的方向，而全向天线无法对链路质量进行评估。
+%此外，一个系统使用两套天线架构会带来额外的硬件成本和功率开销。
+
+\parencite{jakllariIntegratedNeighborDiscovery2007}和\parencite{zhangNeighborDiscoveryMobile2008}提出了一种基于时间同步的定向天线组网方案。
+该方案假定所有节点都已经完成时间同步，节点之间可以同步切换模式、更改扇区，从而降低邻居发现的复杂度。
+这种方案虽然无需全向天线辅助，但是想要对所有节点进行时间同步无疑会带来庞大的控制开销。
+%此外，在没有既存网络拓扑的自组网中，不依赖任何基础网络设施，单纯依靠定向天线实现分布式时间同步几乎是不可能的。
+
+\parencite{vasudevanNeighborDiscoveryWireless2005}中提出了一种异步的纯定向天线组网方案：随机扫描策略，即每个节点各自在随机时刻在随机方向监听随机时间，之后又在随机方向发送 HELLO 消息，再返回某一个随机方向进行监听，重复上述过程。
+这种方回避了时间同步，算法思路直接且实现简单，在平均意义上也可以达到不错的效果。
+但由于收发方向和监听时间选择的随机性，在最差情况下两个节点可能永远无法完成波束对准，算法将无法收敛，邻居发现的时间开销可能趋于无穷\cite{olcerSectorScanningAttempts2010}。
+此外，这种方案由于并未完成收发节点之间的握手，无法保证构建的链路是双向的。
+
+% \parencite{olcerSmartNeighborScanning2010}的作者提出了一种基于节点位置信息的扫描策略，但实际 GPS 信息的精确程度往往不足以完成波束对准，而且配备 GPS 设备对节点而言也是额外的硬件开销。
+
+参考文献\parencite{felembanSANDSectoredAntennaNeighbor2010}提出了一种轮巡的扫描方案，从初始节点开始传递令牌（Token），只有持有 token 的节点能进行邻居发现，其他节点处于监听状态。
+\parencite{felembanSANDSectoredAntennaNeighbor2010}中还计算了轮询扫描的时间上界，保证最差情况下的时间开销仍然收敛，但该方案让几乎所有节点处于被动接收模式，严重浪费了系统资源。
+\parencite{wangDirectionalNeighborDiscovery2021}所提出的方案通过为每个节点分配状态时隙码来控制节点的状态，每个时隙中有一部分节点处于发送模式，另一部分处于接收模式，在算法复杂度和时间开销上是随机扫描和轮询扫描的折中。
+
+\subsubsection{拓扑控制}
+
+定向天线的引入使发送功率可以被约束在固定范围内，从而提高节点的传输距离，在一定程度上缓解了毫米波自组网的功耗。
+但是自组织网络自身的特性使得其对能耗非常敏感，例如部署在海上或林中的检测无人机/传感器，节点的能量储备可能长时间得不到补充\cite{zhangTopologyControlWireless2016}。
+这就要求节点具备拓扑控制功能，在保证连通性的条件下，优化拓扑结构，尽可能降低节点能耗（减小节点的传输范围）。
+
+拓扑控制问题一般可被建模如下\cite{bloughKNeighProtocolSymmetric2003}：
+网络内共有$n$个节点，节点$i$与其最远邻居节点$j$间的距离为$\delta(i,j)$（也即该节点的传输半径$RA(i)$），那么根据\autoref{eqFriis}，要求节点$i$的发送功率：
+\begin{equation}
+    \label{eqNodeP}
+    p_i = \beta \cdot (RA(i))^{\alpha}, \ 0 < p_i < p_{\rm max}
+\end{equation}
+其中$\alpha$为路径损耗指数，$\beta$为传输质量参数，通常可将其归一化$\beta=1$，那么网络的总功耗为：
+\begin{equation}
+    \label{eqSumP}
+    P = \sum_{i=0}^{n-1} (RA(i))^{\alpha}
+\end{equation}
+拓扑控制即要在保证$n$个节点连通性的前提下最小化总功耗$P$。
+
+参考文献\parencite{rodopluMinimumEnergyMobile1999}中提出了一种分布式拓扑控制算法，该算法利用位置信息来构建网络的拓扑结构，并且证明了可以最大限度地减少节点与给定主节点通信所需的能量。
+但由于拓扑控制依赖 GPS 定位信息，该方案的适用环境受到限制，在室内、地下等场景无法发挥预计的效果。
+此外，由该协议的优化目标基于单个节点，其生成的拓扑网络对于单个主节点的通信确实是最佳的，但网络整体的功耗未必得到了最小化。
+
+\parencite{wattenhoferDistributedTopologyControl2001}引入了一种基于方向信息的分布式拓扑控制协议，称为 CBTC (Cone Based Topology Control) 协议。
+其基本思想是，每个节点$i$以最小的功率$p_{i,\rho}$传输，保证在每个以节点$i$为中心角宽为$\rho$的扇区都至少覆盖一个邻居节点。
+再增加$p_{i,\rho}$直至为节点的每个非对称链路都添加反向信道，以保证获得的网络拓扑是对称的。
+\parencite{wattenhoferDistributedTopologyControl2001}同时也证明了$\rho \leq 2\pi/3$是保证网络连通性的充分条件。
+此外，文中还提出了一组优化算法，在不影响网络连接性和拓扑对称性的情况下，对能量效率低的链路进行剪枝。
+进一步证明了当$\rho \leq \pi/2$时，最终网络拓扑图中每个节点的度最大不会超过6。
+
+与上述方案不同，\parencite{liuMobileGridCapacityawareTopology2002}中的 MobileGrid 协议以及\parencite{ramanathanTopologyControlMultihop2000}中的 LINT 协议则不依赖于节点的位置信息或方向信息。
+二者都试图将节点的邻居数量保持在以最优值为中心的阈值范围内，当实际邻居数低于（高于）阈值时，则增大（减小）传输范围，以控制节点功耗。
+然而两种协议都没有给出邻居数量最优值的特征，也就无法保证网络拓扑的连通性。
+此外，MobileGrid 和 LINT 协议都通过简单监听不同层的控制/数据帧来估计邻居的数量，这种方法的优点是不需要开销，缺点则是估计的准确性在很大程度上取决于网络中存在的流量。
+在极端情况下，一直没有业务的节点可能不会被任何邻居检测到。
+
+参考文献\parencite{bloughKNeighProtocolSymmetric2003}提出了一种全分布式、时间异步、本地化的 K-Neigh 协议。
+每个节点首先以最大传输功率$p_{\rm max}$进行邻居发现，对获得的邻居列表按照距离远近排序（节点间的距离可通过接收 ACK 消息的功率来估计），仅与最近的$k$个邻居节点构建双向链路，从而控制每个节点的传输范围$RA_k(i)$。
+文章还证明了对于节点规模为$n$的网络，只需维持邻居数量$k \sim \Theta(\log n)$，就能够构建连通性超过$95\%$的双向拓扑图（对于$n \in [50,500]$规模的网络，取$k=9$就足以保证连通性）。
+并且在最差情况下，算法也能在$2n$条消息内收敛，其时间复杂度为$\Theta(n)$。
+
+
+\subsubsection{路由策略}
+
+根据应用需求、设计理念以及算法架构的不同，大致可将路由协议分为以下8类：表驱动（Table driven）、需求驱动（Demand driven）、混合驱动（Hybird）、位置感知（Location aware）、多路径（Multipath）、层级式（Hierarchical）、多播（Multicast）以及功率感知（Power aware）\cite{boukercheRoutingProtocolsAd2011}。
+下对三类主要路由策略（表驱动、需求驱动、混合驱动）进行梳理比较，大致情况如\autoref{RevTabRouting}所示。
+
+\begin{table}[!htbp]
+    \centering
+    \caption{表驱动、需求驱动和混合驱动路由的比较说明\cite{al-omariOverviewMobileAd2010}}
+    \label{RevTabRouting}
+    \begin{tabular}{|>{\songti \zihao{5}}l|>{\songti \zihao{5}}c|>{\songti \zihao{5}}c|>{\songti \zihao{5}}c|}
+        \hline
+        %    &   Table driven    &   Demand driven    &   Hybird  \\
+            &   表驱动    &   需求驱动    &   混合驱动  \\
+        \hline
+        %\makecell*[l]{Routing protocols}   &    \makecell*[c]{DSDV, OLSR, CGSR, \\ GSR, WRP}   &   \makecell*[c]{AODV, DSR, TORA, \\ ABR}    &   ZRP  \\
+        \makecell*[l]{路由协议}   &    \makecell*[c]{DSDV, OLSR, CGSR, \\ GSR, WRP}   &   \makecell*[c]{AODV, DSR, TORA, \\ ABR}    &   ZRP  \\
+        \hline
+        %\makecell*[l]{Route acquisition \\ delay} &   \makecell*[c]{Lower}    &   \makecell*[c]{Higher}    &   \makecell*[l]{Lower for Intra-zone; \\ Higher for Inter-zone}  \\
+        \makecell*[l]{路由获取时延} &   \makecell*[c]{较低}    &   \makecell*[c]{较高}    &   \makecell*[l]{域内路由较低; \\ 域间路由较高}  \\
+        \hline
+        %Control overhead    &   High    &   Low    &   Medium  \\
+        控制开销    &   高    &   低    &   中等  \\
+        \hline
+        %Power requirement   &   High    &   Low    &   Medium  \\
+        所需功率   &   高    &   低    &   中等  \\
+        \hline
+        %\makecell*[l]{Bandwidth \\ requirement}   &   \makecell*[c]{High}    &   \makecell*[c]{Low}    &   \makecell*[c]{Medium}  \\
+        \makecell*[l]{所需带宽}   &   \makecell*[c]{高}    &   \makecell*[c]{低}    &   \makecell*[c]{中等}  \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{表驱动}
+\end{itemize}
+
+表驱动的路由协议在每个节点中存储路由表，以维护网络中每个节点到其他节点的路由信息。
+并通过在整个网络中传播路由表，更新每个节点的路由状态。
+表驱动协议往往不是高动态网络的首选，因为需要周期性地维护网络中每个节点路由表的实时性和一致性，这会带来过多的控制开销\cite{boukercheRoutingProtocolsAd2011}。
+
+\parencite{ceperkinsHighlyDynamicDestinationsequenced1994}中提出的 DSDV 协议基于 DV 算法，是最早的路由协议之一。
+每个节点维护一个路由表，包含网络中可能的目的节点以及所需跳数。
+每个条目还存储一个序列号，用于区别时间戳和避免循环。
+路由信息需要在网络中定期转发以维持路由表的一致性，转发可以使用完全转发和增量转发。
+\parencite{jacquetOptimizedLinkState2001}所提出的 OLSR 算法在传统 LS 算法上做出了改进，通过采用多点中继（Multi-point Relay, MPR）机制，有效减小了控制分组的洪泛范围。
+节点选择邻居中的一部分节点作为 MPR 节点，只有 MPR 节点可以转发控制分组，其他节点只处理不转发。
+同时节点只发布与 MPR 节点的链路信息，从而缩减控制开销。
+\parencite{chiangRoutingClusteredMultihop1997}的作者提出了 CGSR 协议，该协议在 DSDV 的基础上引入了聚类算法。
+通过聚类将节点聚成若干个簇并选出簇头节点，簇内部的节点通信与 DSDV 类似，与外部节点通信则将簇头作为网关。
+当簇中有节点脱离簇头传输范围，或者两个簇头的范围重合时，发生簇的分裂或合并。
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{需求驱动}
+\end{itemize}
+
+需求驱动协议又称为源发起协议（source initiated），即仅当源节点有数据包需要发送时才进行路由创建。
+路由创建从源节点向邻居节点广播消息开始，邻居收到消息后重复此过程，直至有一条或多条路径到达目的节点\cite{boukercheRoutingProtocolsAd2011}。
+需求驱动路由不需要定期维护全网路由，路由信息在路由创建的过程中存储在路径上的节点中，因此开销较小。
+缺点则是并非所有节点都能通过快速完成路由创建过程，数据传输可能有较大延迟。
+
+参考文献\parencite{davidb.johnsonDSRDynamicSource2001}提出了最经典的需求驱动路由协议：DSR，该算法的路由创建和维护符合前述的一般过程。
+而目的节点只会接收重复数据包中第一个到达的，因此可以认为 DSR 所创建的路由是最短路径。
+\parencite{perkinsAdhocOndemandDistance1999}所提出的 AODV 路由协议是对 DSDV 的改进，通过按需创建路由而不是维持完整最新路由信息来减少网络中广播消息转发的数量。
+当源节点有数据包要发送时，首先检查其路由表是否存在到目的节点的有效路由。
+若路由存在，则仅将数据包转发到下一跳；若不存在，则从源节点开始路由创建过程（类似 DSDV）。
+\parencite{parkHighlyAdaptiveDistributed1997}则提出了一种自适应、可扩展的路由算法 TORA，该算法通过与邻居节点间的多项指标来衡量链路的“高度”，从而对一跳路由信息进行更新维护。
+
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{混合驱动}
+\end{itemize}
+
+混合驱动路由是对表驱动和需求驱动的结合改进，以实现更快的路由搜索和数据传输，常见混合驱动路由协议如 ZRP 协议等\cite{samarIndependentZoneRouting2004}。
+
+
+\subsection{存在问题}
+\label{RevReschProb}
+
+尽管在\autoref{RevReschResch}中梳理了该领域已有的研究现状，但以上方案大都无法直接应用于毫米波高鲁棒自组织网络，
+例如\parencite{jakllariIntegratedNeighborDiscovery2007,zhangNeighborDiscoveryMobile2008}中的方案需要节点间时间同步，与定向天线自组网场景不完全匹配。
+参考文献\parencite{wangDirectionalNeighborDiscovery2021}中的邻居发现方案是随机扫描和轮询扫描的折中，与本设计要求相近，但是其实际性能都还有待仿真验证。
+此外，新节点的迟入网问题也因为定向天线的“耳聋”效应也变得异常困难。
+
+定向天线场景下的路由策略则更加复杂，转发路径的选择需要考虑更多的因素。
+一方面，节点之间可能存在多条 S2S 链路，转发时天线角度要选择增益最高的扇区。
+另一方面，每个节点的天线同时只能选择一个（或少量）扇区，邻居数量却往往很多，而下一跳节点并不知道源节点何时会发包，因此源节点邻居的波束未必对准自己。
+同时，网络拓扑变化后的路由重构也需要很大的开销，因为新的路径建立往往需要又一轮邻居发现过程。
+
+目前已有的研究基本没有覆盖上述问题，一种不成熟的想法是约束每个节点的度，使其邻居数量少于可同时对准的方向数量，此时只要节点进行不间断的空业务传输，就可以避免下一跳节点不对准的问题。
+此外，节点度的减少将影响网络的连通性，一个节点的丢失可能就会导致整个网络的瘫痪，这也对拓扑控制协议提出了新的挑战。
+
+
+
+\newpage
+\section{研究展望}
+\label{RevFuture}
+
+就目前来看，毫米波通信与自组织网络仍是通信领域的重点研究方向，在诸多领域有着广阔的应用前景，相关技术方案也存在一些问题亟待解决。
+对本设计之后的进一步研究展望如下：
+\begin{enumerate}
+    \item 将定向天线与传统全向信道自组网结合，构建毫米波定向自组网的通信环境，为以后本领域的相关研究提供基础。
+        对已有的邻居发现方案进行验证和优化，提出针对定向自组网的高鲁棒组网方案。
+    \item 提出约束节点度的拓扑控制协议，在尽量保证网络连通的情况下限制节点的邻居数量。
+        同时完善与之匹配的路由策略，实现该条件下的$k$-连通网络路由，在网络无法满足连通性的情况下进行波束时分扫描，为节点度约束场景下的自组网通信提供可行的技术方案。
+    \item 完善毫米波通信高鲁棒自组织网络的整体系统设计，为高空无人机蜂群、WSN、车载自组网、弹间通信等应用领域提供理论支撑。
+\end{enumerate}
+
+
+
+\newpage
+\begingroup
+    \linespreadsingle{}
+    \hyphenpenalty=5000 %断词阈值， 值越大越不容易出现断词
+    \tolerance=500  %丑度， 10000为最大无溢出盒子， 参考the texbook 第6章
+    \hbadness=100   %如果丑度超过hbadness这一阀值， 那么就会发出警告
+    \printbibliography[title={参考文献}]
+\endgroup

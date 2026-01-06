@@ -1,0 +1,74 @@
+\subsection{持续强化学习理论}
+\label{ch2_sec4_subsec1}
+
+通常所使用的强化学习算法，智能体的优化目标是在给定的环境下通过状态-动作交互获得能使回报最大化的策略，然而这样的视角存在一定的局限性。
+尤其是在环境动态变化的场景中，算法不应执着于找到当前的最优解，而是使智能体能维持“无止境”地学习，以适应变化的任务需求。
+为此，持续强化学习的概念逐渐得到重视，其认为学习并非寻找最佳方案，而是在变化的环境中“终身学习”，持续搜索更合适的策略\cite{abelDefinitionContinualReinforcement2023}。
+
+CRL同样使用MDP对问题进行建模，将智能体学习所依托的经验表述为动作-状态二元对$(a,o)$的序列，也即历史\cite{ringContinualLearningReinforcement1994}。
+令$\mathcal{A}$、$\mathcal{O}$、$\mathcal{E}$依次表示智能体动作$a$、对状态的观测$o$以及环境$e$的集合空间，
+一个时间长度为$t$的历史可以表述为$h_t = a_0 o_1 a_1 o_2 \cdots a_{t-1} o_t$，从而定义所有$t$长历史$h_t$所构成的集合$\mathcal{H}_t = (\mathcal{A} \times \mathcal{O})^t$。
+将所有长度$t$的$\mathcal{H}_t$取并集，将得到学习过程中所有可能的历史$h$所构成的集合$\mathcal{H}$：
+\begin{equation}
+    \label{ch2Theory_eq_history1}
+    \mathcal{H} = \bigcup_{t=0}^\infty \mathcal{H}_t = \bigcup_{t=0}^\infty \left(\mathcal{A} \times \mathcal{O} \right)^t
+    .
+\end{equation}
+
+为了捕获环境并进行MDP建模，CRL将环境$e$定义为基于历史和动作的观测概率分布，也即$e: \ \mathcal{H}\times\mathcal{A}\rightarrow\mathbb{P}(\mathcal{O})$。
+而智能体的策略可以视为根据过去的历史输出动作，因此智能体$\lambda$可以定义为基于历史的动作概率分布$\lambda: \ \mathcal{H}\rightarrow\mathbb{P}(\mathcal{A})$。
+其中，用$\mathbbl{\Lambda}$来表示所有智能体构成的结合，而$\Lambda$则表示$\mathbbl{\Lambda}$的一个子集。
+那么在给定环境-智能体二元对$(e,\lambda)$下的可达历史范围$\mathcal{H}^{\lambda,e}$可以描述为，序列中的所有$e$和$\lambda$条件概率之积非零的任意长度的历史所构成的集合\cite{putermanMarkovDecisionProcesses2014}：
+\begin{equation}
+    \label{ch2Theory_eq_history2}
+    \mathcal{H}^{e,\lambda} = \bigcup_{t=0}^\infty \left\{ h_t \in \mathcal{H}_t {\Bigg|} \prod_{k=0}^{t-1} e(o_{k+1} | h_k, a_{k}) \lambda(a_{k} | h_{k}) > 0 \right\}
+    .
+\end{equation}
+
+使用$hh'$来表示两个历史$h$和$h'$的级联，那么基于给定的前缀历史$h$，在$(e,\lambda)$条件下的可达后缀历史集合可以表示为$\mathcal{H}^{\lambda,e}_h = \left\{ h' \in \mathcal{H} | hh' \in \mathcal{H}^{\lambda,e} \right\}$。
+此外，强化学习的奖励值$r$被视作人为选择的基于观测和动作的函数\cite{bowlingSettlingRewardHypothesis2023}，也即实概率分布$r: \ \mathcal{O}\times\mathcal{A}\rightarrow\mathbb{R}$。
+同时定义价值函数为基于历史、智能体、环境的有界实函数$v: \ \mathcal{H}\times\mathbbl{\Lambda}\times\mathcal{E}\rightarrow[v_{\min},v_{\max}]\in\mathbb{R}$，
+而对于给定$(e,\lambda)$和特定前缀历史$h$时的价值函数，通常可以表示成类似\autoref{ch2Theory_eq_RLv}的求和期望形式，其中$R_t$和$H_t$分别为$t$时刻的奖励值和历史：
+\begin{equation}
+    \label{ch2Theory_eq_CRLv}
+    v(e,\lambda|h) = \lim\limits_{k\rightarrow\infty}\mathbb{E}_{e,\lambda}\left( R_t + \gamma R_{t + 1} + \cdots + \gamma^{k}R_{t+k} | H_t = h \right)
+    .
+\end{equation}
+
+基于上述定义，可以使用三元组$(e,v,\Lambda)$来建模强化学习问题，其表述也与前文类似，即在给定的环境$e$下，寻找智能体集合$\Lambda$中使得价值函数$v$最大的最优策略：$\Lambda^{*} = \arg\max_{\lambda\in\Lambda} v(e,\lambda)$。
+进一步地，CRL理论提出了两个核心观点：智能体的“生成”和“到达”。
+首先定义学习规则，对于从智能体全集$\mathbbl{\Lambda}$中选出的非空子集$\Lambda_{\rm B}$（智能体基底），规则$\sigma$定义为基于历史从$\mathbbl{\Lambda}$选择基底的函数$\sigma: \mathcal{H}\rightarrow\Lambda_{\rm B}$。
+同样令$\mathbbl{\Sigma}$代表全体规则构成的集合，而$\Sigma$则表示$\mathbbl{\Sigma}$的一个子集。
+用$\sigma(h)(h)$来表示由规则$e$基于历史$h$选出的智能体$\lambda=\sigma(h)$所采取的动作分布$A=\lambda(h)$，
+当且仅当满足\autoref{ch2Theory_eq_sigmaGen}时，认为基底$\Lambda_{\rm B}$在环境$e$下根据学习规则集$\Sigma$生成了智能体集合$\Lambda$，写作$\lambda_{\rm B} \generates_{\Sigma} \Lambda$。
+\begin{equation}
+    \label{ch2Theory_eq_sigmaGen}
+    \forall \lambda \in \Lambda, \exists \sigma \in \Sigma, \forall h \in \mathcal{H}^{\lambda,e}, \ \lambda(h) = \sigma(h)(h)
+    .
+\end{equation}
+
+特别地，若有$\Lambda_{\rm B} \generates_{\mathbbl{\Sigma}} \Lambda$，可以说基底$\Lambda_{\rm B}$在环境$e$下生成了$\Lambda$，也即$\Lambda_{\rm B} \generates \Lambda$。
+而$\Lambda_{\rm B}$生成$\Lambda$又等价于，$\Lambda$中的任意智能体都可以按照某一学习规则在$\Lambda_{\rm B}$中的基智能体之间进行切换。
+因此，智能体的学习行为可以被理解为在基底上的隐式搜索，并且对于给定的$(e,\lambda)$，有无限多种满足$\lambda \notin \Lambda_{\rm B}$并且$\Lambda_{\rm B} \generates \{\lambda\}$的基底选择\cite{abelDefinitionContinualReinforcement2023}。
+
+相较于搜索过程，CRL理论更关注智能体经过长期学习后的最终状态。
+对于基于MDP的强化学习模型，在稳定的外部环境下，搜索最终将停止于一个稳定的策略，也即智能体到达一组基底。
+当且仅当满足\autoref{ch2Theory_eq_agentRreach}时，认为智能体$\lambda \in \mathbbl{\Lambda}$在给定环境$e$下到达了基底$\Lambda_{\rm B}$，写作$\lambda \reaches \Lambda_{\rm B}$。
+这表明至少存在一个可达前缀历史$h$，对于任意后缀历史$h'$，智能体$\lambda$将永远做出与某个基智能体$\lambda_{\rm B}$相同的动作分布，其策略不再发生变化。
+\begin{equation}
+    \label{ch2Theory_eq_agentRreach}
+    \exists h \in \mathcal{H}^{\lambda,e}, \exists \lambda_{\rm B} \in \Lambda_{\rm B}, \forall h' \in \mathcal{H}^{\lambda,e}_h, \ \lambda(hh') = \lambda_{\rm B}(hh')
+    .
+\end{equation}
+
+相对地，如果不存在这样的$h$和$\lambda_{\rm B}$，则认为智能体在环境$e$下无法到达$\Lambda_{\rm B}$，也即$\lambda$永远不能等价于某个$\lambda_{\rm B}$，记作$\lambda \notreaches \Lambda_{\rm B}$。
+CRL理论证明了，对于给定的$(e,\lambda)$和基底$\Lambda_{\rm B}$，智能体要么最终到达$\Lambda_{\rm B}$，要么永远无法停止搜索\cite{abelDefinitionContinualReinforcement2023}，也即$\lambda \reaches \Lambda_{\rm B}$或者$\lambda \notreaches \Lambda_{\rm B}$。
+因此，对于强化学习问题$(e,v,\Lambda)$，如果基于当前环境$e$得到的最优智能体集合$\Lambda^{*} = \{ \lambda\in\Lambda | \arg\max_{\lambda} v(e,\lambda) \}$不能到达基底$\Lambda_{\rm B}$，
+则认为$(e,v,\Lambda,\Lambda_{\rm B})$描述了一个CRL问题，如\autoref{ch2Theory_eq_CRLmodel}所示，此时智能体无法停止搜索，需要持续维持学习。
+\begin{equation}
+    \label{ch2Theory_eq_CRLmodel}
+    \mathrm{CRL \ Problem} \ (e,v,\Lambda,\Lambda_{\rm B}) : \ \forall \lambda^{*} \in \Lambda^{*}, \ \lambda^{*} \notreaches \Lambda_{\rm B}
+    .
+\end{equation}
+
+\vspace{-0.5cm}

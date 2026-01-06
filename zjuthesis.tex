@@ -1,0 +1,170 @@
+% Zhejiang University Graduation Thesis/Design Template
+% Author     : Zixuan Wang
+% Email      : zxwang42 [at] gmail.com
+% Update     : https://github.com/TheNetAdmin/zjuthesis/releases
+% Discussion : https://github.com/TheNetAdmin/zjuthesis/discussions
+% Documents  : https://thenetadmin.github.io/zjuthesis
+
+% If you have trouble using this template, please:
+%   1. First go through the online documentations mentioned above, to see if 
+%      there're already solutions.
+%   2. Go through GitHub Issue list, to see if there're discussions on similar
+%      problems
+%   3. Open a GitHub Issue to discuss with developers
+%   4. If you don't know how to use GitHub, you can send me an email
+
+\documentclass[
+    % Debugging Settings
+    PrintFilePath   = false,            % print tex file path for each page
+    % Layout Settings
+    TwoSide         = true,             % set to false if don't need empty pages
+    % Thesis Info
+    StudentName     = 王瑜昕,
+    StudentID       = 22331104,
+    AdvisorName     = 赵民建,
+    Grade           = 2022,            % only the year, no '级'
+    Major           = 信息与通信工程,
+    Department      = 信息与电子工程学院,
+    SubmitDate      = 2026年01月05日,          %
+    MajorFormat     = general,
+    Degree          = graduate,   % 'undergraduate' or 'graduate'
+    Type            = thesis,          % 'thesis'   or 'design'
+    Period          = final,        % 'proposal' or 'final'
+    MyType          = part,	           % 'part' or 'full'
+    BlindReview     = false,           % 'false'    or 'true'
+    Language        = chinese,         % 'chinese'  or 'english'
+    % Graduate Thesis Info
+    GradLevel       = master,          % 'master' or 'doctor'
+    Topic           = 通信与网络,
+    ColaboratorName = 合作导师,
+    % Title
+    Title           = 面向流量感知的定向自组网MAC和路由技术研究,
+    TitleEng        = {{Graduation Thesis Title}}
+]{zjuthesis}
+
+%% Uncomment the following lines if you need multi line titles on cover pages
+\titletwolines{面向流量感知的定向自组网智能}{MAC和路由技术研究}
+% \titleengtwolines{Research on Intelligent Traffic-Aware MAC}{and Routing Technology for Directional Ad Hoc Networks}
+\titleengtwolines{Research on Intelligent Traffic-Aware MAC}{and Routing Technology for DANETs}
+
+%% Uncomment the following lines if you need multi line department names on cover pages
+% \departmenttwolines{学院名第一行}{学院名第二行}
+
+\newcommand{\inputundergraduate}
+{
+    \ifthenelse{\equal{\Period}{final}}
+    {
+        % Final thesis
+        % Final part
+        \newcommand{\undergradcurrstage}{final}
+        \newrefsection
+        
+        \coverstyle
+        \inputpage{final/cover}
+
+        \prevstyle
+        \inputpage{final/previous}
+        \inputpage{final/toc}
+
+        \bodystyle
+        \cleardoublepage
+        \changelocaltocdepth{3}
+        % \ifthenelse{\equal{\Type}{design}}
+        %     {\part{毕业设计}}
+        %     {\part{毕业论文}}
+        \part{毕业论文（设计）}
+        
+        \inputbody{final/content}
+        \inputbody{final/post}
+
+        \poststyle
+        \inputpage{final/post}
+
+        % Proposal part
+        \ifthenelse{\equal{\MyType}{full}}
+        {
+            \renewcommand{\undergradcurrstage}{proposal}
+            % \newrefsection
+
+            \coverstyle
+            \cleardoublepage
+            \changelocaltocdepth{0}
+
+            % \ifthenelse{\equal{\Type}{design}}
+            % {\part{毕业设计开题报告}}
+            % {\part{毕业论文开题报告}}
+            \part{文献综述和开题报告}
+
+            \inputpage{proposal/cover}
+            \inputpage{proposal/previous}
+            
+            \bodystyle
+            \inputbody{proposal/content}
+
+            \poststyle
+            \inputpage{proposal/post}
+        }
+        {
+            \addcontentsline{toc}{part}{第二部分 \quad  文献综述和开题报告}
+
+            \addtocontents{toc}{\protect\contentsline {section}{指导教师对文献综述和开题报告具体内容要求}{}{table.caption.12}}
+            \addtocontents{toc}{\protect\contentsline {chapter}{一、文献综述}{1}{table.caption.12}}
+            \addtocontents{toc}{\protect\contentsline {chapter}{二、开题报告}{17}{table.caption.12}}
+            \addtocontents{toc}{\protect\contentsline {chapter}{三、外文翻译}{33}{table.caption.12}}
+            \addtocontents{toc}{\protect\contentsline {chapter}{四、外文原文}{51}{table.caption.12}}
+            \addtocontents{toc}{\protect\contentsline {section}{《浙江大学本科生文献综述和开题报告考核表》}{}{table.caption.12}}
+        }
+    }
+    {
+        % Thesis proposal
+        \newcommand{\undergradcurrstage}{proposal}
+
+        \setcounter{part}{1}
+        \part{文献综述和开题报告}
+
+        \coverstyle
+        \inputpage{proposal/cover}
+    
+        % 'proposal' previous part uses 'empty' page style,
+        % as shown in cs undergrad template.
+        \inputpage{proposal/previous}
+        
+        \prevstyle
+        \inputpage{proposal/toc}
+    
+        \bodystyle
+        \inputbody{proposal/content}
+        
+        \poststyle
+        \inputpage{proposal/post}
+    }
+}
+
+\newcommand{\inputgraduate}
+{
+    \coverstyle
+    \inputpage{cover}
+
+    \prevstyle
+    \inputpage{previous}
+    \inputpage{toc}
+    
+    % Main contents
+    \bodystyle
+    \inputbody{content}
+
+    % Post part
+    \poststyle
+    \inputbody{post}
+}
+
+\begin{document}
+
+\ifthenelse{\equal{\Degree}{undergraduate}}
+{
+    \inputundergraduate{}
+}
+{
+    \inputgraduate{}
+}
+\end{document}
